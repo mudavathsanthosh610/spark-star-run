@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Spark: Star Run (Sample)</title>
+<style>
+:root{--ember:#ff8a1f;--gold:#ffd27a;--ink:#e8ecff;--mut:#9aa3d6;--panel:rgba(12,14,42,.92);--line:rgba(150,160,255,.22)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#05061a;color:var(--ink);font-family:'Segoe UI',system-ui,sans-serif;overflow:hidden;user-select:none}
+canvas#c{display:block;position:fixed;inset:0;cursor:crosshair}
+#nav{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:10px 16px;background:linear-gradient(#05061aee,#05061a00);z-index:5}
+#nav .logo{font-weight:800;letter-spacing:.08em;margin-right:auto;color:var(--gold);font-size:15px}
+#nav .logo span{color:var(--ember)}
+#nav button,.btn{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);padding:7px 13px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px}
+#nav button:hover,.btn:hover{background:rgba(255,138,31,.2);border-color:var(--ember)}
+.btn.primary{background:var(--ember);color:#1a0d00;border-color:var(--gold);font-weight:700;padding:10px 20px}
+.btn.primary:hover{background:#ffa24a}
+#corner{position:fixed;top:12px;right:14px;display:flex;gap:6px;z-index:5}
+#corner a.btn{text-decoration:none}
+#timer{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;text-align:center;padding:6px 20px 8px;border-radius:14px;background:rgba(5,6,26,.7);border:1px solid var(--line);z-index:5;min-width:150px}
+#timer span{display:block;font:800 30px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+#timer small{display:block;font-size:11px;color:var(--mut);letter-spacing:.12em;text-transform:uppercase}
+#timer i{display:block;height:4px;border-radius:3px;background:rgba(255,255,255,.1);margin-top:5px;overflow:hidden}
+#timer i b{display:block;height:100%;background:linear-gradient(90deg,#3ee6d8,#ffb03a);width:100%}
+#timer.warn{border-color:#ff5a3a;animation:tpulse .5s infinite alternate}
+#timer.warn span{color:#ff6a4a}
+#timer.warn i b{background:#ff4a2a}
+@keyframes tpulse{from{box-shadow:0 0 0 rgba(255,80,40,0)}to{box-shadow:0 0 24px rgba(255,80,40,.55)}}
+#hud{position:fixed;bottom:16px;left:16px;display:none;flex-direction:column;gap:8px;z-index:4;font-size:13px;background:rgba(5,6,26,.55);padding:10px 12px;border-radius:12px;border:1px solid var(--line)}
+.track{display:flex;gap:4px;align-items:center}
+.track b{min-width:26px;height:26px;padding:0 6px;border-radius:6px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid var(--line);color:#7f88bd;font-size:12px}
+.track b.on{background:var(--ember);color:#1a0d00;border-color:var(--gold)}
+.bar{width:230px;height:10px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#ff4a1f,#ffd27a);width:100%;transition:width .1s}
+.stats{display:flex;gap:14px;color:var(--mut)}
+.stats em{font-style:normal;color:var(--ink);font-weight:700}
+#toast{position:fixed;top:92px;left:50%;transform:translateX(-50%);background:rgba(8,10,34,.85);border:1px solid var(--line);padding:9px 16px;border-radius:999px;font-size:14px;z-index:4;pointer-events:none;transition:opacity .3s;white-space:nowrap}
+#modal{position:fixed;inset:0;display:none;place-items:center;background:rgba(3,4,18,.6);backdrop-filter:blur(4px);z-index:10}
+#modal.show{display:grid}
+.box{width:min(940px,94vw);max-height:88vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px 28px;box-shadow:0 20px 80px rgba(0,0,0,.6);position:relative}
+.box h2{font-size:24px;margin-bottom:4px;color:var(--gold)}
+.box h3{font-size:15px;margin:16px 0 6px;color:var(--ember);letter-spacing:.04em}
+.box p,.box li{color:#cdd3f5;line-height:1.55;font-size:14px}
+.box ul{padding-left:20px}
+.box .sub{color:var(--mut);font-size:13px;margin-bottom:10px}
+.close{position:absolute;top:14px;right:16px;background:none;border:none;color:var(--mut);font-size:22px;cursor:pointer}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:12px}
+.card{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:default;transition:transform .15s,border-color .15s}
+.card.pick{cursor:pointer}
+.card.pick:hover{transform:translateY(-3px);border-color:var(--ember)}
+.card canvas{width:100%;border-radius:10px;display:block;margin-bottom:8px}
+.card h4{font-size:16px;color:var(--ink)}
+.card .k{font-size:12px;color:var(--mut);margin:2px 0 6px}
+.chip{display:inline-block;font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(255,138,31,.14);border:1px solid rgba(255,138,31,.35);color:#ffcf9c;margin:2px 3px 2px 0}
+.star-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:10px}
+.sc{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:12px}
+.sc .L{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--ember);color:#1a0d00;font-weight:800;margin-right:8px}
+.sc h4{display:flex;align-items:center;margin-bottom:6px}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;color:#cdd3f5}
+th{color:var(--gold);font-weight:600}
+.ok{color:#7dffb0}.no{color:#ff8a8a}
+.medal{font-size:28px;letter-spacing:4px;color:var(--gold)}
+.endcard{text-align:center;max-width:620px;margin:0 auto}
+.endcard .ek{font-size:12px;letter-spacing:.22em;color:var(--mut)}
+.endcard h2{font-size:34px;margin:6px 0 2px}
+.endcard.win h2{color:#7dffb0}.endcard.lose h2{color:#ff8a6a}
+.endcard .escore{font-size:44px;font-weight:800;color:var(--gold);margin:4px 0 14px}
+.endcard .escore span{display:block;font-size:11px;letter-spacing:.2em;color:var(--mut);font-weight:400}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.tile{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:10px 6px}
+.tile span{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+.tile b{font-size:17px;color:var(--ink)}
+.endcard a.btn{text-decoration:none}
+@media (max-width:640px){.tiles{grid-template-columns:repeat(3,1fr)}}
+.ttabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.ttab{flex:1;min-width:150px;text-align:left;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--tc);font:700 15px 'Segoe UI',sans-serif;cursor:pointer}
+.ttab small{display:block;font-weight:400;font-size:11px;color:var(--mut);margin-top:2px}
+.ttab.sel{border-color:var(--tc);background:rgba(255,255,255,.1)}
+.ttab.lock{opacity:.55}
+.lsrow{display:grid;grid-template-columns:190px 1fr;gap:14px;align-items:center}
+.lsrow canvas{width:190px;border-radius:10px;display:block}
+.lvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:14px}
+.lvt{position:relative;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:8px 4px 7px;color:var(--ink);cursor:pointer;font:inherit}
+.lvt b{display:block;font-size:20px}
+.lvt .pips,.endpips{display:flex;gap:4px;justify-content:center;margin-top:4px}
+.lvt .pips i,.endpips i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.15)}
+.lvt .pips i.on,.endpips i.on{background:var(--ember);box-shadow:0 0 6px var(--ember)}
+.endpips i{width:14px;height:14px}
+.lvt em{position:absolute;top:3px;right:6px;font-style:normal;color:var(--gold);font-size:13px}
+.lvt.sel{border-color:var(--ember);box-shadow:0 0 0 2px rgba(255,138,31,.35)}
+.lvt.lock{opacity:.45}
+.lvt.done{background:rgba(255,210,122,.08)}
+.stgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stc{text-align:left;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:12px;color:var(--ink);cursor:pointer;font:inherit}
+.stc:hover{border-color:var(--ember)}
+.stc .sh{display:flex;justify-content:space-between;gap:6px;font-weight:700;margin-bottom:6px}
+.stc .sh span{font-size:12px;color:var(--ember);white-space:nowrap}
+.stc.ok .sh span{color:#7dffb0}
+.stc .sg{display:inline-block;font-size:16px;font-weight:700;margin-right:10px}
+.stc .sd{font-size:12px;color:var(--mut);margin-top:4px}
+.stc.lock{opacity:.45;cursor:not-allowed}
+.unl{display:inline-block;margin:8px 0 2px;padding:6px 14px;border-radius:999px;background:rgba(125,255,176,.1);border:1px solid rgba(125,255,176,.4);color:#bfffd8;font-size:13px}
+@media(max-width:700px){.stgrid{grid-template-columns:1fr}.lsrow{grid-template-columns:1fr}}
+details{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:rgba(255,255,255,.03)}
+summary{cursor:pointer;font-weight:600}
+details p{margin-top:6px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="corner"><a href="index.html" class="btn" title="Back to the intro">⌂ Intro</a><button id="muteBtn" class="btn" title="Mute (M)">🔊</button></div>
+<div id="timer"><span id="tVal">0:00</span><small id="tMap"></small><i><b id="tBar"></b></i></div>
+
+<div id="hud">
+  <div class="track"><b id="tS">S</b><b id="tT">T</b><b id="tA">A</b><b id="tR">R</b><span id="mapName" style="margin-left:8px;color:var(--gold);font-weight:700"></span></div>
+  <div class="bar"><i id="fuel"></i></div>
+  <div class="stats"><span>Points <em id="sStars">0</em></span><span>Time <em id="sTime">0</em></span><span>Hits <em id="sHits">0</em></span><span><em id="sState">CLEAR</em></span></div>
+</div>
+
+<div id="toast"></div>
+<div id="modal"><div class="box" id="box"></div></div>
+
+<script>
+'use strict';
+/* ============================ Setup ============================ */
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let DPR = 1, VW = 0, VH = 0;
+function resize(){ DPR = Math.min(2, devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = VW*DPR; cv.height = VH*DPR; cv.style.width = VW+'px'; cv.style.height = VH+'px'; }
+addEventListener('resize', resize); resize();
+
+const W = 2400, H = 1500;               // world size
+const TAU = Math.PI * 2;
+const clamp = (v,a,b) => v<a?a:v>b?b:v;
+const dist = (a,b,c,d) => Math.hypot(a-c, b-d);
+function rng(seed){ return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed>>>15, 1|seed); t = t + Math.imul(t ^ t>>>7, 61|t) ^ t; return ((t ^ t>>>14) >>> 0) / 4294967296; }; }
+
+/* ============================ Audio ============================ */
+let AC = null, muted = false;
+function beep(f, d=0.12, type='sine', v=0.08, slide=0){
+  if (muted) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d);
+  } catch(e) {}
+}
+const SFX = {
+  star: () => { beep(880,.09,'triangle',.07); setTimeout(()=>beep(1320,.12,'triangle',.06),60); },
+  cell: () => beep(440,.25,'sine',.08,500),
+  hit:  () => beep(160,.3,'sawtooth',.07,-90),
+  dash: () => beep(300,.2,'square',.04,600),
+  win:  () => [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.22,'triangle',.07),i*110)),
+  lose: () => [400,300,200].forEach((f,i)=>setTimeout(()=>beep(f,.3,'sawtooth',.05),i*150)),
+  open: () => beep(600,.18,'sine',.06,300),
+  zap:  () => beep(820,.14,'sawtooth',.035,-520),
+  charge: () => beep(300,.35,'sine',.025,500),
+};
+
+/* ============================ Game data ============================ */
+const MAPS = [
+  { id:'solar', name:'Solar Drift', act:'Act I · The Blue Expanse', diff:'Easy', seed:11,
+    base:['#081536','#0a0a2a','#1a0b3d'], neb:['#5b2bd6','#2a4fd8','#7a2bc8'],
+    target:12, time:75, drones:4, rocks:14, cells:7, hazard:'sun', safe:{x:1900,y:1150}, flow:[1,0.12],
+    situation:'A frozen solar system drifts around a dying sun. Its warmth is fading, and the last Ember Stars are scattered across the void. Scout drones guard the debris field.',
+    task:'Collect 12 Ember Stars before the 75-second window closes, and keep your fuel above zero.',
+    challenges:['Hunter ships follow you, and their touch burns fuel','Rock streams drift across the map','Gravity Well: the sun pulls you in','Heat Corona drains 14 fuel/sec','Safe Zone recharges you to full'],
+    tip:'Ships can\'t enter the green Safe Zone. Rest there to refuel, then break out when they spread apart.' },
+  { id:'emerald', name:'Emerald Singularity', act:'Act II · The Green Abyss', diff:'Medium', seed:27,
+    base:['#03140f','#061a1c','#0a0f22'], neb:['#11a86a','#0d6b5a','#1fd08a'],
+    target:14, time:80, drones:6, rocks:18, cells:7, hazard:'blackhole', safe:{x:2080,y:1200}, flow:[-1,0.22],
+    situation:'A black hole has woken in the green nebula and is swallowing light. Stars spiral along its accretion disk, right next to the edge.',
+    task:'Collect 14 Ember Stars in 80 seconds without falling past the event horizon.',
+    challenges:['6 hunter ships follow you and burn fuel','Faster rock streams','Black hole pull grows as you get closer','Event horizon drains 45 fuel/sec','Safe Zone recharges you to full'],
+    tip:'Dash (SPACE) across the disk. It makes you immune to hazards for a moment.' },
+  { id:'magma', name:'Magma Rift', act:'Act III · The Burning Belt', diff:'Hard', seed:43,
+    base:['#1a0710','#2a0a14','#14061c'], neb:['#c8341a','#7a1a3a','#ff6a1a'],
+    target:16, time:85, drones:8, rocks:18, cells:6, hazard:'lava', safe:{x:2060,y:600}, flow:[0.75,0.6],
+    situation:'Molten rifts split an asteroid belt. Solar flares erupt without warning, and the drone fleet is at full strength.',
+    task:'Collect 16 Ember Stars in 85 seconds while you dodge the flares and cross the rifts.',
+    challenges:['8 hunter ships follow you and burn fuel','Diagonal rock storm','Lava rifts drain 14 fuel/sec','Flare eruptions: watch for the warning rings','Safe Zone recharges you to full'],
+    tip:'A flare shows a warning ring before it erupts. Dash through it or steer around it.' },
+];
+const HUB = { id:'hub', base:['#070a2a','#0b0e3a','#150a3a'], neb:['#3a3ad8','#6a2bd6','#1f5fe0'], seed:5 };
+const ISLE = { x:1560, y:760, r:170 };
+let SAFE_R = 140, SAFE_RATE = 28;     // safe zone radius, recharge per second (empty to full in ~3.5s)
+let HUNT_R = 700, SHIP_SPEED = 172;   // ships notice you within 700px; you (290+) are faster, but not by much
+const SHIP_BURN = 16, BURN_RATE = 12;   // fuel/sec drained per ship touching you; fuel/sec while "burning"
+
+/* ============================ Sprites (pre-rendered for speed) ============================ */
+function sprite(w,h,fn){ const c=document.createElement('canvas'); c.width=w; c.height=h; fn(c.getContext('2d'),w,h); return c; }
+function starPath(g,x,y,R,r,rot=-Math.PI/2){ g.beginPath(); for(let i=0;i<10;i++){ const a=rot+i*Math.PI/5, rr=i%2?r:R; g.lineTo(x+Math.cos(a)*rr, y+Math.sin(a)*rr);} g.closePath(); }
+function glow(g,x,y,r,col){ const gr=g.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,col); gr.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=gr; g.fillRect(x-r,y-r,r*2,r*2); }
+const SPR = {
+  star: sprite(64,64,g=>{ glow(g,32,32,32,'rgba(255,210,80,.55)'); starPath(g,32,32,15,6.5); g.fillStyle='#ffd23a'; g.fill(); g.lineWidth=2; g.strokeStyle='#fff4b8'; g.stroke(); }),
+  cell: sprite(64,64,g=>{ glow(g,32,32,30,'rgba(80,200,255,.45)'); [[20,22],[29,32],[38,24]].forEach(([x,h])=>{ const gr=g.createLinearGradient(0,32-h/2,0,32+h/2); gr.addColorStop(0,'#c9f4ff'); gr.addColorStop(1,'#2aa8ff'); g.fillStyle=gr; g.beginPath(); g.roundRect(x,32+16-h,6,h,3); g.fill(); }); }),
+  drone: sprite(84,56,g=>{ glow(g,42,30,34,'rgba(255,140,40,.35)'); g.fillStyle='#7ad8ff'; g.beginPath(); g.ellipse(42,24,11,9,0,Math.PI,0); g.fill(); g.fillStyle='#f4f1ea'; g.beginPath(); g.ellipse(42,30,26,8,0,0,TAU); g.fill(); g.fillStyle='#ff7a1a'; g.fillRect(16,30,52,5); g.fillStyle='#4a2a1a'; g.fillRect(36,35,12,6); ['#ffe066','#ff5a3a','#ffe066'].forEach((c,i)=>{ g.fillStyle=c; g.beginPath(); g.arc(26+i*16,31,2.5,0,TAU); g.fill(); }); }),
+};
+function rockSprite(r, rnd, tint){
+  const s=Math.ceil(r*2+8);
+  return sprite(s,s,g=>{
+    const c=s/2, n=9; g.beginPath();
+    for(let i=0;i<n;i++){ const a=i/n*TAU, rr=r*(0.75+rnd()*0.3); g.lineTo(c+Math.cos(a)*rr, c+Math.sin(a)*rr); }
+    g.closePath(); const gr=g.createLinearGradient(0,0,s,s); gr.addColorStop(0,tint[0]); gr.addColorStop(1,tint[1]); g.fillStyle=gr; g.fill();
+    g.strokeStyle='rgba(0,0,0,.35)'; g.lineWidth=2; g.stroke();
+    for(let i=0;i<3;i++){ g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.arc(c+(rnd()-.5)*r, c+(rnd()-.5)*r, r*(0.12+rnd()*0.12), 0, TAU); g.fill(); }
+  });
+}
+
+/* ============================ Background builders (drawn once, cached) ============================ */
+function drawPlanet(g,p){
+  const {x,y,r,c,ring,atmo,bands,craters}=p;
+  if (atmo) glow(g,x,y,r*1.25,atmo+'66');
+  if (ring){ g.save(); g.translate(x,y); g.rotate(-0.35); g.strokeStyle=ring; g.lineWidth=r*0.09; g.globalAlpha=.8; g.beginPath(); g.ellipse(0,0,r*1.7,r*0.42,0,Math.PI,TAU); g.stroke(); g.restore(); }
+  const gr=g.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r); gr.addColorStop(0,c[0]); gr.addColorStop(1,c[1]);
+  g.fillStyle=gr; g.beginPath(); g.arc(x,y,r,0,TAU); g.fill();
+  g.save(); g.beginPath(); g.arc(x,y,r,0,TAU); g.clip();
+  if (bands){ g.globalAlpha=.18; g.fillStyle='#fff'; for(let i=-4;i<=4;i++){ g.fillRect(x-r, y+i*r*0.22, r*2, r*0.07);} }
+  if (craters){ g.globalAlpha=.22; g.fillStyle='#000'; const rr=rng(x+y); for(let i=0;i<9;i++){ g.beginPath(); g.arc(x+(rr()-.5)*r*1.6, y+(rr()-.5)*r*1.6, r*(0.06+rr()*0.12),0,TAU); g.fill(); } }
+  g.restore();
+  if (ring){ g.save(); g.translate(x,y); g.rotate(-0.35); g.strokeStyle=ring; g.lineWidth=r*0.09; g.globalAlpha=.9; g.beginPath(); g.ellipse(0,0,r*1.7,r*0.42,0,0,Math.PI); g.stroke(); g.restore(); }
+}
+function drawIsland(g,x,y,s,crystal){
+  g.fillStyle='#2a2148'; g.beginPath(); g.moveTo(x-60*s,y); g.lineTo(x-30*s,y+45*s); g.lineTo(x-8*s,y+80*s); g.lineTo(x+14*s,y+50*s); g.lineTo(x+40*s,y+38*s); g.lineTo(x+60*s,y); g.closePath(); g.fill();
+  g.fillStyle='#4b3a7a'; g.beginPath(); g.ellipse(x,y,62*s,16*s,0,0,TAU); g.fill();
+  g.fillStyle='#6a55a6'; g.beginPath(); g.ellipse(x,y-3*s,54*s,11*s,0,0,TAU); g.fill();
+  [[-22,34,9],[0,52,12],[20,30,8]].forEach(([dx,h,w])=>{ g.fillStyle=crystal; g.beginPath(); g.moveTo(x+(dx-w)*s,y-4*s); g.lineTo(x+dx*s,y-h*s); g.lineTo(x+(dx+w)*s,y-4*s); g.closePath(); g.fill(); g.fillStyle='rgba(255,255,255,.45)'; g.beginPath(); g.moveTo(x+dx*s,y-h*s); g.lineTo(x+(dx+w)*s,y-4*s); g.lineTo(x+dx*s,y-6*s); g.closePath(); g.fill(); });
+}
+function spiralGalaxy(g,cx,cy,R,cols,rnd){
+  glow(g,cx,cy,R*0.9,cols[0]+'55');
+  g.globalCompositeOperation='lighter';
+  for(let i=0;i<2600;i++){ const arm=i%2, t=Math.pow(rnd(),0.7), a=arm*Math.PI+t*5, rr=t*R;
+    const x=cx+Math.cos(a)*rr+(rnd()-.5)*R*0.16*(1-t*0.4), y=cy+Math.sin(a)*rr*0.55+(rnd()-.5)*R*0.1;
+    g.fillStyle=rnd()<.5?cols[1]:cols[2]; g.globalAlpha=0.25+rnd()*0.5; g.fillRect(x,y,1.6,1.6); }
+  g.globalAlpha=1; glow(g,cx,cy,R*0.22,'#ffffffcc'); g.globalCompositeOperation='source-over';
+}
+function edgeRocks(g,rnd,side,tint,lava){
+  for(let i=0;i<9;i++){
+    const x = side==='left' ? rnd()*140 : W-rnd()*140, y = rnd()*H, r = 50+rnd()*90;
+    g.fillStyle=tint; g.beginPath(); for(let k=0;k<8;k++){ const a=k/8*TAU, rr=r*(0.7+rnd()*0.35); g.lineTo(x+Math.cos(a)*rr, y+Math.sin(a)*rr*0.9);} g.closePath(); g.fill();
+    if (lava){ g.strokeStyle='rgba(255,120,30,.55)'; g.lineWidth=3; g.stroke(); }
+  }
+}
+function makeRift(rnd,ax,ay,bx,by){ const pts=[], n=16, nx=-(by-ay), ny=bx-ax, L=Math.hypot(nx,ny); for(let i=0;i<=n;i++){ const t=i/n, j=(i===0||i===n)?0:(rnd()-.5)*90; pts.push([ax+(bx-ax)*t+nx/L*j, ay+(by-ay)*t+ny/L*j]); } return pts; }
+
+const BG = {};
+function buildBg(m){
+  if (BG[m.id]) return BG[m.id];
+  const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'), rnd=rng(m.seed);
+  const gr=g.createLinearGradient(0,0,W,H); gr.addColorStop(0,m.base[0]); gr.addColorStop(.5,m.base[1]); gr.addColorStop(1,m.base[2]); g.fillStyle=gr; g.fillRect(0,0,W,H);
+  g.globalCompositeOperation='lighter';
+  for(let i=0;i<46;i++){ const x=rnd()*W, y=rnd()*H, r=160+rnd()*380; g.globalAlpha=0.10+rnd()*0.12; glow(g,x,y,r,m.neb[i%3]); }
+  g.globalAlpha=1; g.globalCompositeOperation='source-over';
+  for(let i=0;i<1500;i++){ const s=rnd(); g.fillStyle=`rgba(255,255,255,${0.25+s*0.7})`; g.fillRect(rnd()*W, rnd()*H, s>.94?2.2:1.1, s>.94?2.2:1.1); }
+  for(let i=0;i<40;i++){ const x=rnd()*W, y=rnd()*H, r=4+rnd()*6; g.strokeStyle='rgba(200,220,255,.7)'; g.lineWidth=1; g.beginPath(); g.moveTo(x-r,y); g.lineTo(x+r,y); g.moveTo(x,y-r); g.lineTo(x,y+r); g.stroke(); }
+  if (m.id==='hub'){
+    spiralGalaxy(g,1900,360,300,['#2a6bff','#6ab0ff','#a98bff'],rnd);
+    drawPlanet(g,{x:170,y:260,r:200,c:['#7a6bff','#2a1d8a'],craters:true,atmo:'#6a5bff'});
+    drawPlanet(g,{x:2260,y:1360,r:130,c:['#b26bff','#3a1a7a'],bands:true});
+    drawPlanet(g,{x:600,y:1250,r:34,c:['#b8c6ff','#4a5aa8'],craters:true});
+    [[420,520,.8],[860,1120,.9],[2050,980,.7],[1150,330,.6],[300,960,.65]].forEach(([x,y,s])=>drawIsland(g,x,y,s,'#7fe6ff'));
+  } else if (m.id==='solar'){
+    drawPlanet(g,{x:230,y:200,r:120,c:['#6fc0ff','#1b4fb8'],bands:true,atmo:'#4f9cff'});
+    drawPlanet(g,{x:420,y:150,r:26,c:['#9ad4ff','#2a6ab8']});
+    drawPlanet(g,{x:2200,y:1330,r:160,c:['#c08aff','#4a1d9c'],craters:true,atmo:'#9a5bff'});
+    drawPlanet(g,{x:240,y:1820,r:560,c:['#4f8cff','#0e2f86'],atmo:'#6fb0ff',bands:true});
+    g.strokeStyle='rgba(255,190,90,.22)'; g.setLineDash([8,10]); g.lineWidth=2; g.beginPath(); g.ellipse(W/2,H/2,240,240,0,0,TAU); g.stroke(); g.beginPath(); g.ellipse(W/2,H/2,420,300,-.2,0,TAU); g.stroke(); g.setLineDash([]);
+  } else if (m.id==='emerald'){
+    drawPlanet(g,{x:2160,y:210,r:80,c:['#8af08a','#1f7a3a'],bands:true});
+    drawPlanet(g,{x:140,y:1430,r:300,c:['#3fcf8a','#0a3a26'],atmo:'#5affb0',craters:true});
+    edgeRocks(g,rnd,'left','#2a2a3a'); edgeRocks(g,rnd,'right','#2c2a40');
+  } else if (m.id==='magma'){
+    drawPlanet(g,{x:2100,y:230,r:110,c:['#ffb070','#a2401a'],ring:'#ff9b5a'});
+    drawPlanet(g,{x:190,y:1440,r:260,c:['#ff8a2a','#7a1a06'],craters:true,atmo:'#ff6a1a'});
+    edgeRocks(g,rnd,'left','#2a1a26',true); edgeRocks(g,rnd,'right','#2a1824',true);
+  }
+  return BG[m.id]=c;
+}
+
+/* ============================ State ============================ */
+const keys = {}; let mouse = {x:0,y:0,down:false};
+let mode = 'hub';          // hub | play | result
+let paused = false, modalOpen = false, isleCooldown = false;
+let map = null, L = null;  // current map + level state
+let cam = {x:0,y:0,shake:0};
+let T = 0;
+const P = { x:500, y:760, vx:0, vy:0, r:14, fuel:100, inv:0, dash:0, dashCd:0 };
+const parts = Array.from({length:500}, () => ({life:0}));   // particle pool
+let pi = 0;
+function emit(x,y,n,col,spd=120,size=3,life=.6){ for(let i=0;i<n;i++){ const p=parts[pi=(pi+1)%parts.length], a=Math.random()*TAU, s=Math.random()*spd; p.x=x; p.y=y; p.vx=Math.cos(a)*s; p.vy=Math.sin(a)*s; p.life=p.max=life*(0.6+Math.random()*0.6); p.size=size; p.col=col; } }
+const twinkles = Array.from({length:90}, () => ({x:Math.random()*W, y:Math.random()*H, p:Math.random()*TAU}));
+const hubDecor = { pulse:0 };
+
+/* ============================ Level setup ============================ */
+function startLevel(m){
+  map = m; buildBg(m);
+  SAFE_R=m.safeR; SAFE_RATE=m.safeRate; HUNT_R=m.huntR; SHIP_SPEED=m.shipSpeed;   // difficulty of this sub-level
+  const rnd = rng(m.seed*7 + Math.floor(Math.random()*1000));
+  const cx=W/2, cy=H/2;
+  const safe = (x,y,d=260) => dist(x,y,cx,cy) > (m.hazard==='lava'?0:d) && dist(x,y,260,H/2) > 200 && dist(x,y,m.safe.x,m.safe.y) > SAFE_R+80;
+  const spot = (d) => { for(let k=0;k<60;k++){ const x=180+rnd()*(W-360), y=140+rnd()*(H-280); if (safe(x,y,d)) return [x,y]; } return [rnd()*W, rnd()*H]; };
+  L = { t:m.time, stars:[], cells:[], drones:[], rocks:[], flares:[], rifts:[], disk:[], hits:0, got:0, score:0, dashes:0, minFuel:100, flareT:2, over:false };
+  // Stars: some deliberately near the hazard (risk vs reward)
+  for(let i=0;i<m.starsOn;i++){ const near = i<4 && m.hazard!=='lava'; let x,y; if(near){ const a=rnd()*TAU, r=(m.hazard==='sun'?270:160)+rnd()*90; x=cx+Math.cos(a)*r; y=cy+Math.sin(a)*r; } else [x,y]=spot(320); L.stars.push({x,y,alive:true,ph:rnd()*TAU}); }
+  for(let i=0;i<m.cells;i++){ const [x,y]=spot(300); L.cells.push({x,y,alive:true,respawn:0}); }
+  for(let i=0;i<m.drones;i++){ let [x,y]=spot(300); for(let k=0;k<40 && dist(x,y,260,H/2)<750;k++) [x,y]=spot(300); L.drones.push({x,y,ax:x,ay:y,vx:0,vy:0,a:rnd()*TAU,chase:false,cd:1.5+rnd()*m.fireCd,charging:false,wake:3+i*(m.drones>12?0.45:0.8)}); }
+  L.bolts=[];
+  const tint = m.id==='magma'?['#6a3a4a','#2a1420']:m.id==='emerald'?['#55607a','#20263a']:['#5a4f7a','#2b2540'];
+  // Rock streams: every rock drifts in the map's flow direction and wraps around the edges, so the field keeps moving
+  for(let i=0;i<m.rocks;i++){ const [x,y]=spot(0), r=16+rnd()*28, sp=(60+rnd()*90)*m.rockSpd;
+    L.rocks.push({x,y,r,vx:m.flow[0]*sp,vy:m.flow[1]*sp+(rnd()-.5)*24,rot:0,vr:(rnd()-.5)*1.4,spr:rockSprite(r,rnd,tint)}); }
+  if (m.hazard==='lava'){ L.rifts=[ makeRift(rnd,0,420,880,0), makeRift(rnd,1500,H,W,1020), makeRift(rnd,700,H-120,1750,180) ]; }
+  if (m.hazard==='blackhole'){ for(let i=0;i<340;i++) L.disk.push({a:rnd()*TAU, r:70+Math.pow(rnd(),1.6)*330}); }
+  Object.assign(P,{x:260,y:H/2,vx:0,vy:0,r:14,fuel:100,inv:1.2,dash:0,dashCd:0,burn:0});
+  L.inSafe=false; L.latched=0; L.safeTime=0; L.spot=spot;
+}
+
+/* ============================ Update ============================ */
+function hit(dmg, fromX, fromY){
+  if (P.inv>0 || P.dash>0 || (L && L.inSafe)) return;
+  P.fuel -= dmg; L.hits++; P.inv = 1; cam.shake = 10; SFX.hit();
+  const a=Math.atan2(P.y-fromY,P.x-fromX); P.vx+=Math.cos(a)*420; P.vy+=Math.sin(a)*420;
+  emit(P.x,P.y,22,'#ff5a3a',260,3,.5);
+}
+function segDist(px,py,ax,ay,bx,by){ const dx=bx-ax, dy=by-ay, t=clamp(((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy),0,1); return Math.hypot(px-ax-dx*t, py-ay-dy*t); }
+
+function update(dt){
+  T += dt;
+  // ---- input ----
+  let ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0), iy=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
+  if (mouse.down){ const wx=mouse.x+cam.x, wy=mouse.y+cam.y, dx=wx-P.x, dy=wy-P.y, d=Math.hypot(dx,dy); if(d>12){ ix=dx/d; iy=dy/d; } }
+  const il=Math.hypot(ix,iy)||1; ix/=il; iy/=il;
+  const maxS = 290 + (mode==='play'?Math.min(L.got,12)*3:0);
+  P.vx += (ix*maxS - P.vx)*Math.min(1,dt*5); P.vy += (iy*maxS - P.vy)*Math.min(1,dt*5);
+  P.dash=Math.max(0,P.dash-dt); P.inv=Math.max(0,P.inv-dt); P.dashCd=Math.max(0,P.dashCd-dt);
+
+  if (mode==='play') updatePlay(dt);
+  P.x += P.vx*dt; P.y += P.vy*dt;
+  P.x = clamp(P.x, P.r, W-P.r); P.y = clamp(P.y, P.r, H-P.r);
+  if (Math.random()<0.8) emit(P.x-P.vx*0.03,P.y-P.vy*0.03,1,P.dash>0?'#fff2c0':'#ff9a3a',40,P.r*0.35,.45);
+
+  if (mode==='hub'){
+    const d = dist(P.x,P.y,ISLE.x,ISLE.y);
+    if (d < ISLE.r && !isleCooldown && !modalOpen) openMapSelect();
+    if (d > ISLE.r+60) isleCooldown = false;
+  }
+  // particles
+  for(const p of parts){ if(p.life>0){ p.life-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=0.96; p.vy*=0.96; } }
+  // camera
+  const tx = VW>=W ? (W-VW)/2 : clamp(P.x-VW/2,0,W-VW), ty = VH>=H ? (H-VH)/2 : clamp(P.y-VH/2,0,H-VH);
+  cam.x += (tx-cam.x)*Math.min(1,dt*6); cam.y += (ty-cam.y)*Math.min(1,dt*6); cam.shake=Math.max(0,cam.shake-dt*30);
+}
+
+function updatePlay(dt){
+  const m=map, cx=W/2, cy=H/2;
+  const sf=m.safe, inSafe=dist(P.x,P.y,sf.x,sf.y) < SAFE_R;
+  L.t -= dt;
+  // ---- safe zone: rest, full recharge, no damage ----
+  if (inSafe){
+    if (!L.inSafe){ toast('SAFE ZONE: ships can\'t reach you. Recharging…',2.5); SFX.cell(); }
+    const before=P.fuel; P.fuel=Math.min(100,P.fuel+SAFE_RATE*dt); P.burn=0; L.safeTime+=dt;
+    if (before<100 && P.fuel>=100){ toast('FULL CHARGE: break out and collect stars!',2.5); SFX.star(); }
+    if (Math.random()<.5) emit(P.x+(Math.random()-.5)*30,P.y+12,1,'#7affc8',60,3,.6);
+  } else P.fuel -= m.burn*dt;
+  L.inSafe = inSafe;
+  const immune = P.dash>0 || inSafe;
+  // ---- map hazard (the key challenge per map) ----
+  if (m.hazard==='sun'){
+    const d=dist(P.x,P.y,cx,cy);
+    if (d<650){ const f=110*m.haz*(1-d/650); P.vx+=(cx-P.x)/d*f*dt*4; P.vy+=(cy-P.y)/d*f*dt*4; }
+    if (!immune && d<240) P.fuel -= 14*m.haz*dt;
+    if (!immune && d<95)  P.fuel -= 30*m.haz*dt;
+  } else if (m.hazard==='blackhole'){
+    const d=Math.max(1,dist(P.x,P.y,cx,cy));
+    if (d<820){ const f=230*m.haz*Math.pow(1-d/820,1.3); P.vx+=(cx-P.x)/d*f*dt*4; P.vy+=(cy-P.y)/d*f*dt*4; }
+    if (!immune && d<70){ P.fuel -= 45*m.haz*dt; cam.shake=Math.max(cam.shake,4); }
+    for(const p of L.disk) p.a += dt*(220/p.r);
+  } else if (m.hazard==='lava'){
+    let near=Infinity; for(const r of L.rifts) for(let i=0;i<r.length-1;i++) near=Math.min(near, segDist(P.x,P.y,r[i][0],r[i][1],r[i+1][0],r[i+1][1]));
+    if (!immune && near<30) { P.fuel -= 14*m.haz*dt; if (Math.random()<.3) emit(P.x,P.y,1,'#ff6a1a',80,3,.4); }
+    L.flareT -= dt;
+    if (L.flareT<=0){ L.flareT = (1.4+Math.random()*1.4)/m.haz; const r=L.rifts[Math.floor(Math.random()*3)], k=Math.floor(Math.random()*r.length); L.flares.push({x:r[k][0],y:r[k][1],t:0}); }
+    for(const f of L.flares){ f.t+=dt; if (f.t>1 && f.t<1.6 && dist(P.x,P.y,f.x,f.y)<95+P.r) hit(18,f.x,f.y); if (f.t>1 && f.t<1.05) { emit(f.x,f.y,24,'#ffb03a',300,4,.7); cam.shake=Math.max(cam.shake,3); } }
+    L.flares = L.flares.filter(f=>f.t<1.7);
+  }
+  // ---- stars ----
+  for(const s of L.stars){ if(!s.alive){ s.respawn-=dt; if(s.respawn<=0){ const [x,y]=L.spot(320); s.x=x; s.y=y; s.alive=true; } continue; } if (dist(P.x,P.y,s.x,s.y) < P.r+16){ s.alive=false; s.respawn=1.2; L.got++; L.score+=1;   /* each star = exactly 1 point */ P.fuel=Math.min(100,P.fuel+6); P.r=Math.min(30,14+L.got*0.6); SFX.star(); emit(s.x,s.y,18,'#ffd23a',220,3,.6);} }
+  // ---- fuel cells ----
+  for(const c of L.cells){ if(!c.alive){ c.respawn-=dt; if(c.respawn<=0) c.alive=true; continue; } if (dist(P.x,P.y,c.x,c.y)<P.r+18){ c.alive=false; c.respawn=12; P.fuel=Math.min(100,P.fuel+25); SFX.cell(); emit(c.x,c.y,16,'#6fd8ff',200,3,.6);} }
+  // ---- hunter ships: follow you, surround the safe zone while you hide, burn fuel on contact ----
+  L.latched = 0;
+  L.nCharge = L.drones.filter(d=>d.charging).length;
+  const ds = L.drones;
+  for(let i=0;i<ds.length;i++){ const d=ds[i];
+    const pd=dist(P.x,P.y,d.x,d.y);
+    d.chase = !inSafe && (m.time-L.t) > d.wake;   // every ship hunts you anywhere on the map; they join one by one after a 3-second head start
+    let tx,ty;
+    if (d.chase){ tx=P.x+P.vx*0.3; ty=P.y+P.vy*0.3; }                       // lead the target: cut you off
+    else if (inSafe && pd<HUNT_R+300){ d.a+=dt*0.6; const ang=d.a+i*TAU/ds.length; tx=sf.x+Math.cos(ang)*(SAFE_R+80); ty=sf.y+Math.sin(ang)*(SAFE_R+80); } // wait at the dome
+    else { d.a+=dt*0.8; tx=d.ax+Math.cos(d.a)*120; ty=d.ay+Math.sin(d.a*1.3)*80; }
+    const dx=tx-d.x, dy=ty-d.y, l=Math.hypot(dx,dy)||1, sp=d.chase?SHIP_SPEED:110;
+    d.vx+=(dx/l*sp-d.vx)*dt*2.2; d.vy+=(dy/l*sp-d.vy)*dt*2.2;
+    d.x+=d.vx*dt; d.y+=d.vy*dt;
+    for(let j=i+1;j<ds.length;j++){ const e=ds[j], sx=d.x-e.x, sy=d.y-e.y, s=Math.hypot(sx,sy)||1;   // keep ships from stacking
+      if (s<58){ const push=(58-s)/2; d.x+=sx/s*push; d.y+=sy/s*push; e.x-=sx/s*push; e.y-=sy/s*push; } }
+    const dz=dist(d.x,d.y,sf.x,sf.y)||1, lim=SAFE_R+26;                          // the dome repels ships
+    if (dz<lim){ d.x=sf.x+(d.x-sf.x)/dz*lim; d.y=sf.y+(d.y-sf.y)/dz*lim; }
+    // ---- attack: every hunting ship charges (red glow + aim line) and then fires a plasma bolt at you ----
+    const fd=dist(P.x,P.y,d.x,d.y);
+    if (d.chase && !inSafe && fd<680 && fd>70){
+      d.cd-=dt;
+      if (d.cd<0.5 && !d.charging){ if (L.nCharge < m.shooters){ d.charging=true; L.nCharge++; if (fd<520) SFX.charge(); } else d.cd=0.5; }   // only a few ships shoot at once
+      if (d.cd<=0 && d.charging){
+        const lead=fd/m.boltSpd*0.55, ax=P.x+P.vx*lead-d.x, ay=P.y+P.vy*lead-d.y, al=Math.hypot(ax,ay)||1;
+        if (L.bolts.length<60) L.bolts.push({x:d.x,y:d.y,vx:ax/al*m.boltSpd,vy:ay/al*m.boltSpd,life:3});
+        d.cd=m.fireCd*(0.8+Math.random()*0.4); d.charging=false; SFX.zap(); emit(d.x,d.y,6,'#ff7a3a',120,3,.3);
+      }
+    } else { d.charging=false; d.cd=Math.max(d.cd,0.8); }
+    if (!inSafe && P.dash<=0 && dist(P.x,P.y,d.x,d.y) < P.r+22){                 // caught: it clings and burns you
+      L.latched++; P.burn=Math.max(P.burn,1.5);
+      if (P.inv<=0){ L.hits++; P.inv=0.9; P.fuel-=6; cam.shake=8; SFX.hit(); emit(P.x,P.y,16,'#ff4a2a',220,3,.5); }
+    }
+  }
+  if (L.latched) P.fuel -= SHIP_BURN*Math.min(L.latched,2)*dt;
+  // ---- plasma bolts: dodge them, dash through them, or hide in the safe zone (the dome absorbs them) ----
+  for(const b of L.bolts){
+    b.x+=b.vx*dt; b.y+=b.vy*dt; b.life-=dt;
+    if (b.x<-50||b.x>W+50||b.y<-50||b.y>H+50) b.life=0;
+    if (b.life>0 && dist(b.x,b.y,sf.x,sf.y)<SAFE_R+6){ b.life=0; emit(b.x,b.y,8,'#7affc8',120,3,.35); }
+    if (b.life>0 && !inSafe && dist(P.x,P.y,b.x,b.y)<P.r+7){
+      b.life=0;
+      if (P.dash>0 || P.inv>0){ emit(b.x,b.y,8,'#fff2c0',140,3,.3); continue; }   // dashing (or the short recovery after a hit) shrugs it off
+      P.fuel-=m.boltDmg; P.burn=Math.max(P.burn,1.5); L.hits++; P.inv=0.6; cam.shake=Math.max(cam.shake,7); SFX.hit();
+      P.vx+=b.vx*0.5; P.vy+=b.vy*0.5; emit(P.x,P.y,18,'#ff4a2a',240,3,.5);
+      toast(`💥 Plasma hit: −${m.boltDmg} fuel, you're burning!`,1.4);
+    }
+  }
+  L.bolts = L.bolts.filter(b=>b.life>0);
+  // ---- rock streams: drift across the map, wrap around, slide past the dome ----
+  for(const r of L.rocks){
+    r.x+=r.vx*dt; r.y+=r.vy*dt; r.rot+=r.vr*dt;
+    if (r.x>W+r.r){ r.x=-r.r; r.y=Math.random()*H; } else if (r.x<-r.r){ r.x=W+r.r; r.y=Math.random()*H; }
+    if (r.y>H+r.r) r.y=-r.r; else if (r.y<-r.r) r.y=H+r.r;
+    const dz=dist(r.x,r.y,sf.x,sf.y)||1, lim=SAFE_R+r.r;
+    if (dz<lim){ r.x=sf.x+(r.x-sf.x)/dz*lim; r.y=sf.y+(r.y-sf.y)/dz*lim; }
+    if (!inSafe && P.dash<=0 && dist(P.x,P.y,r.x,r.y) < P.r+r.r*0.85){ hit(10,r.x,r.y); P.burn=Math.max(P.burn,2.5); }
+  }
+  // ---- burning: fuel keeps draining until it wears off or you reach the safe zone ----
+  if (P.burn>0 && !inSafe){
+    P.burn-=dt; P.fuel-=BURN_RATE*dt;
+    if (Math.random()<.7) emit(P.x+(Math.random()-.5)*P.r*2, P.y+(Math.random()-.5)*P.r*2, 1, Math.random()<.5?'#ff3a1a':'#ffb03a', 90, 4, .5);
+  }
+  L.minFuel = Math.min(L.minFuel, P.fuel);
+  if (!L.over){
+    if (L.score >= m.goal) endLevel(true,'Points target reached');
+    else if (P.fuel <= 0) endLevel(false,'Fuel ran out');
+    else if (L.t <= 0) endLevel(false,'Time ran out');
+  }
+}
+
+function dash(){
+  if (P.dashCd>0 || mode==='hub' && false) return;
+  const sp=Math.hypot(P.vx,P.vy)||1; const dx=P.vx/sp, dy=P.vy/sp;
+  if (mode==='play'){ if (P.fuel<12) return; P.fuel-=10; L.dashes++; }
+  P.vx=dx*760; P.vy=dy*760; P.dash=.32; P.dashCd=.6; SFX.dash(); emit(P.x,P.y,20,'#fff2c0',180,3,.5);
+}
+
+/* ============================ Render ============================ */
+function render(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle='#04051a'; ctx.fillRect(0,0,VW,VH);
+  const sx=(Math.random()-.5)*cam.shake, sy=(Math.random()-.5)*cam.shake;
+  const ox=Math.round(cam.x+sx), oy=Math.round(cam.y+sy);
+  const m = mode==='hub' ? HUB : map;
+  const bg = buildBg(m);
+  // visible slice of the cached background only (cheap)
+  const vx=clamp(ox,0,W), vy=clamp(oy,0,H), vw=Math.min(VW, W-vx), vh=Math.min(VH, H-vy);
+  if (vw>0&&vh>0) ctx.drawImage(bg, vx,vy,vw,vh, vx-ox,vy-oy,vw,vh);
+  ctx.save(); ctx.translate(-ox,-oy);
+  const inView=(x,y,r=60)=>x>ox-r&&x<ox+VW+r&&y>oy-r&&y<oy+VH+r;
+  // twinkles
+  for(const s of twinkles){ if(!inView(s.x,s.y)) continue; const a=.3+.7*Math.abs(Math.sin(T*1.5+s.p)); ctx.fillStyle=`rgba(255,255,255,${a})`; ctx.fillRect(s.x,s.y,2,2); }
+
+  if (mode==='hub') drawHub();
+  else drawLevel(inView);
+
+  // particles (additive)
+  ctx.globalCompositeOperation='lighter';
+  for(const p of parts){ if(p.life<=0||!inView(p.x,p.y,10)) continue; ctx.globalAlpha=p.life/p.max; ctx.fillStyle=p.col; ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size); }
+  ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+  drawPlayer();
+  ctx.restore();
+  if (mode==='play'){ drawAlerts(ox,oy); drawRadar(); }
+  if (mode==='hub') drawIsleArrow(ox,oy);
+  if (paused && !modalOpen){ ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillRect(0,0,VW,VH); ctx.fillStyle='#ffd27a'; ctx.font='700 32px Segoe UI'; ctx.textAlign='center'; ctx.fillText('PAUSED · press P',VW/2,VH/2); ctx.textAlign='left'; }
+}
+
+function drawPlayer(){
+  const f = P.inv>0 && Math.floor(T*20)%2 ? .45 : 1, r=P.r*(1+Math.sin(T*12)*0.06);
+  ctx.globalAlpha=f; ctx.globalCompositeOperation='lighter';
+  glow(ctx,P.x,P.y,r*3.2,P.dash>0?'rgba(255,240,200,.55)':'rgba(255,120,30,.45)');
+  const g=ctx.createRadialGradient(P.x,P.y,0,P.x,P.y,r); g.addColorStop(0,'#fffbe8'); g.addColorStop(.45,'#ffc84a'); g.addColorStop(1,'rgba(255,90,20,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(P.x,P.y,r*1.3,0,TAU); ctx.fill();
+  ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
+}
+
+function drawHub(){
+  const {x,y}=ISLE, pulse=1+Math.sin(T*2)*0.05;
+  // portal ring
+  ctx.globalCompositeOperation='lighter';
+  glow(ctx,x,y-30,230*pulse,'rgba(255,170,60,.22)');
+  ctx.strokeStyle='rgba(255,200,110,.6)'; ctx.lineWidth=3; ctx.setLineDash([14,10]); ctx.lineDashOffset=-T*30;
+  ctx.beginPath(); ctx.ellipse(x,y+10,ISLE.r,ISLE.r*0.42,0,0,TAU); ctx.stroke(); ctx.setLineDash([]);
+  ctx.globalCompositeOperation='source-over';
+  drawIsland(ctx,x,y+Math.sin(T*1.4)*6,2.1,'#ffcf6a');
+  // the three map beacons orbiting the isle
+  MAPS.forEach((m,i)=>{ const a=T*0.6+i*TAU/3, bx=x+Math.cos(a)*230, by=y-40+Math.sin(a)*70;
+    glow(ctx,bx,by,26,m.neb[2]+'cc'); ctx.fillStyle=m.neb[2]; ctx.beginPath(); ctx.arc(bx,by,8,0,TAU); ctx.fill(); });
+  ctx.fillStyle='#ffe3a8'; ctx.font='700 18px Segoe UI'; ctx.textAlign='center';
+  ctx.fillText('LAUNCH ISLE · STAR MAP', x, y-150);
+  ctx.font='13px Segoe UI'; ctx.fillStyle='#b8c0ff'; ctx.fillText('Fly in to choose your map', x, y-128);
+  // start label
+  ctx.fillStyle='rgba(255,220,160,.8)'; ctx.fillText('You are a single ember. Grow into a wildfire.', 500, 690);
+  ctx.textAlign='left';
+}
+
+// Screen-space warnings: red burn vignette, "escape" banner, and an arrow to the safe zone when fuel is low
+function drawAlerts(ox,oy){
+  const burning = !L.inSafe && (P.burn>0 || L.latched>0);
+  if (burning){
+    const a=.35+.2*Math.sin(T*14);
+    const vg=ctx.createRadialGradient(VW/2,VH/2,Math.min(VW,VH)*.35,VW/2,VH/2,Math.max(VW,VH)*.7);
+    vg.addColorStop(0,'rgba(255,40,20,0)'); vg.addColorStop(1,`rgba(255,40,20,${a})`); ctx.fillStyle=vg; ctx.fillRect(0,0,VW,VH);
+    ctx.font='800 22px Segoe UI'; ctx.textAlign='center'; ctx.fillStyle='#ffd0b0';
+    ctx.fillText(L.latched? '🔥 SHIP ON YOU: FUEL BURNING! ESCAPE / DASH' : '🔥 BURNING: GET CLEAR!', VW/2, 175);
+    ctx.textAlign='left';
+  }
+  const sf=map.safe, sx=sf.x-ox, sy=sf.y-oy, off=!(sx>0&&sx<VW&&sy>0&&sy<VH);
+  if (!L.inSafe && off && (P.fuel<45 || burning)){
+    const ang=Math.atan2(sy-VH/2,sx-VW/2), ex=clamp(sx,50,VW-50), ey=clamp(sy,110,VH-60);
+    ctx.save(); ctx.translate(ex,ey); ctx.rotate(ang); ctx.fillStyle='#7affc8'; ctx.beginPath(); ctx.moveTo(18,0); ctx.lineTo(-12,-12); ctx.lineTo(-12,12); ctx.fill(); ctx.restore();
+    ctx.font='700 12px Segoe UI'; ctx.fillStyle='#bfffe4'; ctx.textAlign='center';
+    ctx.fillText('SAFE ZONE', clamp(ex-Math.cos(ang)*34,50,VW-50), clamp(ey-Math.sin(ang)*28,104,VH-40)); ctx.textAlign='left';
+  }
+}
+
+function drawIsleArrow(ox,oy){
+  const sx=ISLE.x-ox, sy=ISLE.y-oy; if (sx>40&&sx<VW-40&&sy>60&&sy<VH-40) return;
+  const a=Math.atan2(sy-VH/2,sx-VW/2), ex=clamp(sx,40,VW-40), ey=clamp(sy,80,VH-40);
+  ctx.save(); ctx.translate(ex,ey); ctx.rotate(a); ctx.fillStyle='#ffb03a'; ctx.beginPath(); ctx.moveTo(14,0); ctx.lineTo(-10,-10); ctx.lineTo(-10,10); ctx.fill(); ctx.restore();
+}
+
+function drawLevel(inView){
+  const m=map, cx=W/2, cy=H/2;
+  if (m.hazard==='sun'){
+    ctx.globalCompositeOperation='lighter';
+    glow(ctx,cx,cy,250,'rgba(255,90,30,.20)');
+    glow(ctx,cx,cy,140*(1+Math.sin(T*3)*.05),'rgba(255,190,60,.55)');
+    ctx.globalCompositeOperation='source-over';
+    const g=ctx.createRadialGradient(cx-20,cy-20,10,cx,cy,70); g.addColorStop(0,'#fff6c0'); g.addColorStop(.6,'#ffb020'); g.addColorStop(1,'#e8700a');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,70,0,TAU); ctx.fill();
+    ctx.strokeStyle='rgba(255,80,40,.35)'; ctx.setLineDash([6,8]); ctx.beginPath(); ctx.arc(cx,cy,240,0,TAU); ctx.stroke(); ctx.setLineDash([]);
+  } else if (m.hazard==='blackhole'){
+    ctx.globalCompositeOperation='lighter'; glow(ctx,cx,cy,420,'rgba(30,220,130,.18)');
+    for(const p of L.disk){ const x=cx+Math.cos(p.a)*p.r, y=cy+Math.sin(p.a)*p.r*0.62; ctx.fillStyle=p.r<150?'#d8ffe8':'#2fe08a'; ctx.globalAlpha=.25+.6*(1-p.r/400); ctx.fillRect(x,y,2.4,2.4); }
+    ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+    ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(cx,cy,60,0,TAU); ctx.fill();
+    ctx.strokeStyle='#5affb0'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(cx,cy,62,0,TAU); ctx.stroke(); ctx.lineWidth=1;
+  } else if (m.hazard==='lava'){
+    const p=.6+.4*Math.sin(T*3);
+    for(const r of L.rifts){
+      ctx.lineJoin='round'; ctx.beginPath(); r.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+      ctx.strokeStyle=`rgba(255,80,20,${.25*p})`; ctx.lineWidth=60; ctx.stroke();
+      ctx.strokeStyle='#ff6a1a'; ctx.lineWidth=14; ctx.stroke();
+      ctx.strokeStyle='#ffd27a'; ctx.lineWidth=4; ctx.stroke();
+    }
+    for(const f of L.flares){
+      if (f.t<1){ ctx.strokeStyle=`rgba(255,220,120,${.4+.5*Math.sin(f.t*20)**2})`; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(f.x,f.y,95,0,TAU); ctx.stroke(); }
+      else { ctx.globalCompositeOperation='lighter'; glow(ctx,f.x,f.y,95*(1+(f.t-1)),`rgba(255,140,40,${1.6-f.t})`); ctx.globalCompositeOperation='source-over'; }
+    }
+    ctx.lineWidth=1;
+  }
+  // ---- safe zone dome ----
+  const sf=m.safe;
+  if (inView(sf.x,sf.y,SAFE_R+60)){
+    const pulse=1+Math.sin(T*2.5)*0.03;
+    ctx.globalCompositeOperation='lighter';
+    glow(ctx,sf.x,sf.y,SAFE_R*1.45,L.inSafe?'rgba(90,255,190,.38)':'rgba(70,230,170,.22)');
+    ctx.globalCompositeOperation='source-over';
+    ctx.fillStyle=L.inSafe?'rgba(80,240,180,.16)':'rgba(60,220,160,.09)'; ctx.beginPath(); ctx.arc(sf.x,sf.y,SAFE_R,0,TAU); ctx.fill();
+    ctx.strokeStyle='rgba(130,255,205,.9)'; ctx.lineWidth=3; ctx.setLineDash([18,10]); ctx.lineDashOffset=-T*40;
+    ctx.beginPath(); ctx.arc(sf.x,sf.y,SAFE_R*pulse,0,TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle='rgba(130,255,205,.25)'; ctx.lineWidth=10; ctx.beginPath(); ctx.arc(sf.x,sf.y,SAFE_R+8,0,TAU); ctx.stroke(); ctx.lineWidth=1;
+    ctx.fillStyle='rgba(170,255,220,.85)'; ctx.fillRect(sf.x-5,sf.y-20,10,40); ctx.fillRect(sf.x-20,sf.y-5,40,10);
+    ctx.font='700 13px Segoe UI'; ctx.textAlign='center'; ctx.fillStyle='#bfffe4';
+    ctx.fillText('SAFE ZONE · FULL RECHARGE', sf.x, sf.y-SAFE_R-16);
+    if (L.inSafe){ ctx.fillStyle='#7affc8'; ctx.fillText(P.fuel>=100?'FULLY CHARGED: GO!':'RECHARGING '+Math.floor(P.fuel)+'%', sf.x, sf.y+SAFE_R+26); }
+    ctx.textAlign='left';
+  }
+  for(const c of L.cells){ if(c.alive&&inView(c.x,c.y)) ctx.drawImage(SPR.cell,c.x-32,c.y-32+Math.sin(T*2+c.x)*4); }
+  for(const s of L.stars){ if(!s.alive||!inView(s.x,s.y)) continue; const k=1+Math.sin(T*4+s.ph)*.1; ctx.drawImage(SPR.star,s.x-32*k,s.y-32*k,64*k,64*k); }
+  for(const r of L.rocks){ if(!inView(r.x,r.y,r.r+10)) continue; ctx.save(); ctx.translate(r.x,r.y); ctx.rotate(r.rot); ctx.drawImage(r.spr,-r.spr.width/2,-r.spr.height/2); ctx.restore(); }
+  for(const d of L.drones){ if(!inView(d.x,d.y)) continue;
+    const pd=dist(d.x,d.y,P.x,P.y);
+    if (!L.inSafe && pd<P.r+70){   // burning tractor beam when a ship is on you
+      ctx.strokeStyle=`rgba(255,70,40,${.5+.4*Math.sin(T*30)})`; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(d.x,d.y); ctx.lineTo(P.x,P.y); ctx.stroke(); ctx.lineWidth=1; }
+    if (d.chase){ ctx.globalCompositeOperation='lighter'; glow(ctx,d.x,d.y,46,'rgba(255,60,40,.28)'); ctx.globalCompositeOperation='source-over'; }
+    if (d.charging && !L.inSafe){   // charging: pulsing red core + dashed aim line, so you can react
+      const c=.5+.5*Math.sin(T*40); ctx.globalCompositeOperation='lighter'; glow(ctx,d.x,d.y,36+c*14,`rgba(255,40,30,${.35+.3*c})`); ctx.globalCompositeOperation='source-over';
+      ctx.strokeStyle='rgba(255,70,50,.45)'; ctx.setLineDash([6,8]); ctx.beginPath(); ctx.moveTo(d.x,d.y); ctx.lineTo(P.x,P.y); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.drawImage(SPR.drone,d.x-42,d.y-30+Math.sin(T*3+d.ax)*3);
+    if (d.chase){ ctx.fillStyle='#ff4a3a'; ctx.font='700 14px Segoe UI'; ctx.fillText('!',d.x-3,d.y-30); } }
+  // plasma bolts
+  ctx.globalCompositeOperation='lighter';
+  for(const b of L.bolts){ if(!inView(b.x,b.y,30)) continue;
+    const sp=Math.hypot(b.vx,b.vy)||1, tx=b.x-b.vx/sp*22, ty=b.y-b.vy/sp*22;
+    ctx.strokeStyle='rgba(255,90,40,.5)'; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(tx,ty); ctx.lineTo(b.x,b.y); ctx.stroke();
+    ctx.strokeStyle='#ffe0b0'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(tx,ty); ctx.lineTo(b.x,b.y); ctx.stroke();
+    glow(ctx,b.x,b.y,14,'rgba(255,120,60,.6)'); }
+  ctx.lineWidth=1; ctx.globalCompositeOperation='source-over';
+}
+
+function drawRadar(){
+  const w=180, h=w*H/W, x=VW-w-16, y=VH-h-16, k=w/W;
+  ctx.fillStyle='rgba(5,6,26,.7)'; ctx.strokeStyle='rgba(150,160,255,.35)'; ctx.fillRect(x,y,w,h); ctx.strokeRect(x,y,w,h);
+  const dot=(px,py,c,s=3)=>{ ctx.fillStyle=c; ctx.fillRect(x+px*k-s/2,y+py*k-s/2,s,s); };
+  if (map.hazard!=='lava') dot(W/2,H/2,map.hazard==='sun'?'#ffb020':'#5affb0',8);
+  else { ctx.strokeStyle='#ff6a1a'; for(const r of L.rifts){ ctx.beginPath(); r.forEach(([a,b],i)=>i?ctx.lineTo(x+a*k,y+b*k):ctx.moveTo(x+a*k,y+b*k)); ctx.stroke(); } }
+  ctx.strokeStyle='#7affc8'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(x+map.safe.x*k,y+map.safe.y*k,SAFE_R*k,0,TAU); ctx.stroke(); ctx.lineWidth=1;
+  L.rocks.forEach(r=>dot(r.x,r.y,'rgba(190,180,220,.55)',2));
+  L.stars.forEach(s=>s.alive&&dot(s.x,s.y,'#ffd23a'));
+  L.cells.forEach(c=>c.alive&&dot(c.x,c.y,'#6fd8ff'));
+  L.drones.forEach(d=>dot(d.x,d.y,'#ff4a3a'));
+  dot(P.x,P.y,'#fff',5);
+  ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.strokeRect(x+cam.x*k,y+cam.y*k,VW*k,VH*k);
+}
+
+/* ============================ HUD ============================ */
+const $ = id => document.getElementById(id);
+function setTrack(stage){ ['S','T','A','R'].forEach(s=>$('t'+s).classList.toggle('on', s===stage)); }
+let hudT=0;
+function updateHud(dt){
+  hudT-=dt; if(hudT>0) return; hudT=.1;
+  $('hud').style.display = mode==='play' ? 'flex' : 'none';
+  $('timer').style.display = mode==='play' ? 'block' : 'none';
+  if (mode!=='play') return;
+  $('fuel').style.width = clamp(P.fuel,0,100)+'%';
+  $('sStars').textContent = `${fmtN(L.score)}/${fmtN(map.goal)}`;
+  $('tMap').textContent = `LV ${map.level}-${map.stage} · ${map.tier.name} · ${fmtN(L.score)} / ${fmtN(map.goal)} pts`;
+  $('sTime').textContent = fmt(L.t);
+  $('tVal').textContent = '⏱ '+fmt(L.t);
+  $('tBar').style.width = clamp(L.t/map.time*100,0,100)+'%';
+  $('timer').classList.toggle('warn', L.t<=10);
+  const sec=Math.ceil(L.t); if (L.t<=10 && sec!==L.lastTick && sec>0){ L.lastTick=sec; beep(sec<=3?990:660,.07,'square',.04); }
+  $('sHits').textContent = L.hits;
+  const st = L.inSafe ? ['SAFE','#7affc8'] : (P.burn>0||L.latched) ? ['BURNING','#ff6a4a'] : L.drones.some(d=>d.charging)||L.bolts.length ? ['UNDER FIRE','#ff4a3a'] : L.drones.some(d=>d.chase) ? ['HUNTED','#ffb03a'] : ['CLEAR','#cdd3f5'];
+  $('sState').textContent = st[0]; $('sState').style.color = st[1];
+  $('fuel').style.background = (P.burn>0||L.latched) && !L.inSafe ? 'linear-gradient(90deg,#ff1a1a,#ff7a3a)' : L.inSafe ? 'linear-gradient(90deg,#2ad8a0,#b8ffe0)' : '';
+}
+let toastTimer=0;
+function toast(msg,sec=3){ const t=$('toast'); t.textContent=msg; t.style.opacity=1; toastTimer=sec; }
+
+/* ============================ Modals ============================ */
+function openModal(html){ $('box').innerHTML='<button class="close" onclick="closeModal()">✕</button>'+html; $('modal').classList.add('show'); modalOpen=true; }
+function closeModal(){ $('modal').classList.remove('show'); modalOpen=false; if (mode==='result') toHub(); if (mode==='hub') isleCooldown=true; }
+window.closeModal = closeModal;
+
+
+/* ============================ Campaign: 20 levels × 3 sub-levels ============================ */
+const TIERS=[
+  {name:'Bronze', icon:'🥉', from:1,  to:6,  map:0, col:'#e09a5a'},
+  {name:'Silver', icon:'🥈', from:7,  to:15, map:1, col:'#cfd8ea'},
+  {name:'Gold',   icon:'🥇', from:16, to:20, map:2, col:'#ffd23a'},
+];
+const tierOf = lv => TIERS.find(t => lv>=t.from && lv<=t.to);
+// Difficulty climbs a little on EVERY sub-level: k = 0 (level 1-1) … 59 (level 20-3)
+/* ---- points plan: every main level has a points total, split over its 3 sub-levels (30% / 33% / 37%) ----
+   The total grows from 60 points at level 1 to 500 at level 20 (gets steeper the further you go). */
+const r5 = n => Math.round(n/5)*5;
+const levelTotal = lv => r5(60 + 440*Math.pow((lv-1)/19, 1.4));
+function subGoal(lv, st){ const T=levelTotal(lv), a=Math.round(T*.30), b=Math.round(T*.33); return st===1?a : st===2?b : T-a-b; }
+const pointsUpTo = lv => { let s=0; for(let x=1;x<=lv;x++) s+=levelTotal(x); return s; };   // career points needed to finish levels 1..lv
+const earnedPoints = () => { let s=0; for(let x=1;x<=20;x++) for(let k=1;k<=cleared(x);k++) s+=subGoal(x,k); return s; };
+function stageCfg(lv, st){
+  const k=(lv-1)*3+(st-1), p=k/59, t=tierOf(lv);
+  return Object.assign({}, MAPS[t.map], {
+    level:lv, stage:st, tier:t, k,
+    goal: subGoal(lv,st),                // points (1 star = 1 point): 1-1 = 18 … 20-3 = 185
+    drones: 2+lv+(st-1),                 // hunter ships: +1 every sub-level AND +1 every level: 1-1 = 3, 1-3 = 5, 2-1 = 4 … 20-3 = 24
+    shipSpeed: Math.round(150+k*1.6),    // ship speed: 150 → 244 (you: 290+)
+    huntR: 700+k*4,                      // how far ships can spot you: 700 → 936
+    fireCd: +(3.2-1.4*p).toFixed(2),     // seconds between shots per ship: 3.2 → 1.8 (more ships, so each fires a bit less often)
+    boltSpd: Math.round(300+180*p),      // plasma bolt speed: 300 → 480
+    boltDmg: Math.round(8+6*p),          // fuel lost per bolt hit: 8 → 14
+    shooters: 2+Math.floor(k/15),        // ships allowed to charge/fire at the same moment: 2 → 5
+    rocks: 8+Math.floor(k/4),            // rocks: 8 → 22
+    rockSpd: 1+p*0.9,                    // rock speed ×1 → ×1.9
+    burn: 1.2+p,                         // passive fuel burn /s: 1.2 → 2.2
+    haz: 0.7+p*0.8,                      // map hazard strength ×0.7 → ×1.5
+    safeR: Math.round(150-p*40),         // safe zone radius: 150 → 110
+    safeRate: Math.round(34-p*16),       // safe zone recharge /s: 34 → 18
+    cells: Math.max(4, 8-Math.floor(k/12)),
+    starsOn: Math.min(55, 12+Math.round(subGoal(lv,st)/4)),   // more stars on the map when the target is bigger
+  }, (()=>{ /* timer = target ÷ a fair collection rate. Measured with a bot: ≈0.75+0.018×(stars on map) stars/s.
+               A real player loses time dodging, so we allow 50% of that at level 1, tightening to 75% at level 20. */
+    const g=subGoal(lv,st), N=Math.min(55,12+Math.round(g/4)), rate=(0.75+0.018*N)*(0.5+0.25*((lv-1)*3+(st-1))/59);
+    return { time: r5(g/rate) }; })());
+}
+const SAVE_KEY='spark-campaign';
+let camp; try { camp=JSON.parse(localStorage.getItem(SAVE_KEY))||{}; } catch(e){ camp={}; }
+camp.done=camp.done||{};  // done[level] = sub-levels cleared (0–3)
+camp.best=camp.best||{};  // best['7-2'] = {score, time}
+const saveCamp = () => localStorage.setItem(SAVE_KEY, JSON.stringify(camp));
+const cleared = lv => camp.done[lv]||0;
+// Full campaign access: every level and sub-level can be opened from the level selector.
+const levelUnlocked = () => true;
+const stageUnlocked = () => true;
+const starCount = () => Object.values(camp.done).filter(v=>v>=3).length;
+const tierStars = t => Object.keys(camp.done).filter(k=>+k>=t.from && +k<=t.to && camp.done[k]>=3).length;
+function nextPlayable(){ for(let lv=1;lv<=20;lv++) if(cleared(lv)<3) return [lv, cleared(lv)+1]; return [20,3]; }
+const fmtN = n => Math.round(n).toLocaleString('en-US');
+
+function playStage(lv, st){
+  if (!stageUnlocked(lv,st)){ toast('🔒 Locked: clear the sub-level before it first', 2.5); return; }
+  if (modalOpen) closeModal();
+  const m=stageCfg(lv,st);
+  startLevel(m); mode='play'; setTrack('A');
+  $('mapName').textContent=`Lv ${lv}-${st} · ${m.tier.name}`;
+  toast(`${m.tier.icon} Level ${lv}-${st}: collect ${m.goal} stars (1 point each) in ${fmt(m.time)} · ${m.drones} hunter ships are shooting at you!`, 5);
+}
+function openBriefing(m){ playStage(m.level||1, m.stage||1); }
+
+function openLevelSelect(tier, lv){
+  if (tier===undefined){ const [nl]=nextPlayable(); tier=TIERS.indexOf(tierOf(nl)); lv=nl; }
+  const t=TIERS[tier];
+  if (!lv || lv<t.from || lv>t.to){ lv=t.from; for(let x=t.from;x<=t.to;x++){ if(!levelUnlocked(x)) break; lv=x; if(cleared(x)<3) break; } }
+  SFX.open();
+  const pips = x => [1,2,3].map(s=>`<i class="${cleared(x)>=s?'on':''}"></i>`).join('');
+  const tabs = TIERS.map((T,i)=>`<button class="ttab ${i===tier?'sel':''} ${levelUnlocked(T.from)?'':'lock'}" data-t="${i}" style="--tc:${T.col}">${T.icon} ${T.name}<small>Levels ${T.from}–${T.to} · ★ ${tierStars(T)}/${T.to-T.from+1}${levelUnlocked(T.from)?'':' · 🔒'}</small></button>`).join('');
+  let tiles=''; for(let x=t.from;x<=t.to;x++){ const un=levelUnlocked(x), done=cleared(x)>=3;
+    tiles+=`<button class="lvt ${x===lv?'sel':''} ${un?'':'lock'} ${done?'done':''}" data-l="${x}" aria-label="Level ${x}"><b>${un?x:'🔒'}</b><span class="pips">${pips(x)}</span>${done?'<em>★</em>':''}</button>`; }
+  const stages=[1,2,3].map(s=>{ const c=stageCfg(lv,s), un=stageUnlocked(lv,s), ok=cleared(lv)>=s, b=camp.best[lv+'-'+s];
+    return `<button class="stc ${un?'':'lock'} ${ok?'ok':''}" data-s="${s}">
+      <div class="sh">Sub-level ${lv}-${s}<span>${ok?'✔ Cleared':un?'▶ Play':'🔒 Locked'}</span></div>
+      <div class="sg">⭐ ${c.goal} points</div><div class="sg">⏱ ${fmt(c.time)}</div>
+      <div class="sd">🛸 ${c.drones} ships fire every ${c.fireCd}s (−${c.boltDmg} fuel/hit)</div><div class="sd">🪨 ${c.rocks} rocks · safe zone +${c.safeRate}/s</div>
+      <div class="sd">${b?`Best: ${b.score} points in ${fmt(b.time)}`:'Best: —'}</div></button>`; }).join('');
+  const M=MAPS[t.map];
+  openModal(`<h2>Campaign · ${t.icon} ${t.name}</h2>
+   <div class="sub">★ ${starCount()}/20 level stars · ⭐ ${fmtN(earnedPoints())} / ${fmtN(pointsUpTo(20))} campaign points · All tiers unlocked · Choose any level or sub-level. Reach the points target before the timer ends to clear it. Clear all 3 sub-levels to earn the level's ★. Every step is harder.</div>
+   <div class="ttabs">${tabs}</div>
+   <div class="lsrow"><canvas id="lsThumb" width="300" height="188"></canvas>
+     <div><h3 style="margin-top:0">${M.name}</h3><p>${M.situation}</p><p class="sub" style="margin-top:6px">Hazards: ${M.challenges.slice(2,4).join(' · ')}</p></div></div>
+   <div class="lvgrid">${tiles}</div>
+   <h3>Level ${lv}${levelUnlocked(lv)?'':' (locked: finish level '+(lv-1)+' first)'} · ⭐ ${levelTotal(lv)} points in total (${[1,2,3].map(s=>subGoal(lv,s)).join(' + ')})</h3>
+   <div class="stgrid">${stages}</div>`);
+  $('lsThumb').getContext('2d').drawImage(buildBg(M),0,0,W,H,0,0,300,188);
+  document.querySelectorAll('.ttab').forEach(b=>b.onclick=()=>openLevelSelect(+b.dataset.t));
+  document.querySelectorAll('.lvt').forEach(b=>b.onclick=()=>openLevelSelect(tier,+b.dataset.l));
+  document.querySelectorAll('.stc').forEach(b=>b.onclick=()=>playStage(lv,+b.dataset.s));
+}
+function openMapSelect(){ openLevelSelect(); }
+function fmt(sec){ return Math.max(0,Math.ceil(sec))+'s'; }   // times are always shown in seconds
+
+function endLevel(win, reason){
+  L.over=true; mode='result'; setTrack('R');
+  const m=map, lv=m.level, st=m.stage, key=lv+'-'+st, used=Math.round(m.time-Math.max(0,L.t));
+  const score=L.score;   // points = stars collected
+  if (win) SFX.win(); else SFX.lose();
+  let unlockedMsg='';
+  if (win){
+    const b=camp.best[key]||{}; camp.best[key]={score:Math.max(score,b.score||0), time:Math.min(used,b.time||Infinity)};
+    if (st>cleared(lv)){
+      camp.done[lv]=st;
+      if (st<3) unlockedMsg=`🔓 Sub-level ${lv}-${st+1} unlocked`;
+      else {
+        unlockedMsg = lv<20 ? `★ Level star earned · 🔓 Level ${lv+1} unlocked` : '★ Final star earned! Campaign complete!';
+        if (lv===m.tier.to) unlockedMsg += ` · ${m.tier.icon} ${m.tier.name} tier complete` + (lv<20 ? ` · ${tierOf(lv+1).icon} ${tierOf(lv+1).name} tier unlocked` : '');
+      }
+    }
+    saveCamp();
+  }
+  const nx = win ? (st<3 ? [lv,st+1] : lv<20 ? [lv+1,1] : null) : null;
+  const head = win ? (st===3 ? [`LEVEL ${lv} COMPLETE · ${m.tier.name.toUpperCase()}`, `★ Level ${lv} complete!`]
+                             : [`SUB-LEVEL CLEAR · ${m.tier.name.toUpperCase()}`, `Sub-level ${lv}-${st} cleared`])
+                   : [`LEVEL ${lv}-${st} · ${m.tier.name.toUpperCase()}`, reason==='Fuel ran out' ? 'Your ember burned out' : 'Time up: target not reached'];
+  const tile = (k,v,c='') => `<div class="tile"><span>${k}</span><b class="${c}">${v}</b></div>`;
+  const pipsHtml=[1,2,3].map(s=>`<i class="${cleared(lv)>=s?'on':''}"></i>`).join('');
+  setTimeout(()=>openModal(`<div class="endcard ${win?'win':'lose'}">
+    <div class="ek">${head[0]}</div><h2>${head[1]}</h2>
+    <div class="endpips" title="Sub-levels cleared in level ${lv}">${pipsHtml}</div>
+    ${unlockedMsg?`<div class="unl">${unlockedMsg}</div>`:''}
+    <div class="escore"><span>Points (1 per star)</span>⭐ ${score} / ${m.goal}</div>
+    <div class="sub" style="text-align:center;margin:-4px 0 10px">Level ${lv}: ${[1,2,3].filter(s=>cleared(lv)>=s).reduce((a,s)=>a+subGoal(lv,s),0)} / ${levelTotal(lv)} points · Campaign: ${fmtN(earnedPoints())} / ${fmtN(pointsUpTo(20))}</div>
+    <div class="tiles">
+      ${tile('Target', `${m.goal} points`, L.score>=m.goal?'ok':'no')}
+      ${tile('Time', `${fmt(used)} / ${fmt(m.time)}`)}
+      ${tile('Best time', camp.best[key]&&camp.best[key].time?fmt(camp.best[key].time):'—')}
+      ${tile('Fuel left', Math.max(0,Math.round(P.fuel)), P.fuel>=40?'ok':P.fuel<=0?'no':'')}
+      ${tile('Hits', L.hits)}
+    </div>
+    <div class="row" style="justify-content:center">
+      <button class="btn" id="lvB">☰ Levels</button>
+      <button class="btn${win?'':' primary'}" id="retry">↻ Retry</button>
+      ${nx?`<button class="btn primary" id="nextB">Next: ${nx[0]}-${nx[1]} ▶</button>`:''}
+    </div></div>`),700);
+  setTimeout(()=>{
+    $('lvB').onclick=()=>openLevelSelect(TIERS.indexOf(tierOf(nx&&nx[1]===1?nx[0]:lv)), nx&&nx[1]===1?nx[0]:lv);
+    $('retry').onclick=()=>playStage(lv,st);
+    if (nx) $('nextB').onclick=()=>playStage(nx[0],nx[1]);
+  },720);
+}
+function toHub(){ mode='hub'; map=null; L=null; setTrack(''); Object.assign(P,{x:ISLE.x-420,y:ISLE.y,vx:0,vy:0,r:14,fuel:100}); isleCooldown=false; toast('Fly back to the Launch Isle to pick a map'); }
+
+/* ---------- Corner buttons ---------- */
+$('muteBtn').onclick=()=>{ muted=!muted; $('muteBtn').textContent=muted?'🔇':'🔊'; };
+
+/* ============================ Input ============================ */
+addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if (e.code==='Space'){ e.preventDefault(); if(!modalOpen&&!paused) dash(); }
+  if (e.code==='KeyM') $('muteBtn').click();
+  if ((e.code==='KeyP') && mode==='play' && !modalOpen) paused=!paused;
+  if (e.code==='Escape' && modalOpen && mode!=='result') closeModal();
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+cv.addEventListener('pointerdown',e=>{ if(e.button===2){ dash(); return; } mouse.down=true; mouse.x=e.clientX; mouse.y=e.clientY; });
+addEventListener('pointermove',e=>{ mouse.x=e.clientX; mouse.y=e.clientY; });
+addEventListener('pointerup',()=>mouse.down=false);
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; mouse.down=false; });
+
+/* ============================ Loop ============================ */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if (!paused && !modalOpen && mode!=='result') update(dt);
+  else if (mode==='result') { for(const p of parts) if(p.life>0){ p.life-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; } }
+  render(); updateHud(dt);
+  if (toastTimer>0){ toastTimer-=dt; if(toastTimer<=0) $('toast').style.opacity=0; }
+  requestAnimationFrame(frame);
+}
+buildBg(HUB);
+toast('WASD / arrows or hold the mouse: fly to the glowing Launch Isle →',6);
+// links from the intro: #continue = next unlocked sub-level, #tier=N = level select for that tier
+{ const h=location.hash, mt=h.match(/^#tier=([0-2])$/);
+  if (h==='#maps') setTimeout(()=>openLevelSelect(),300);
+  if (mt) setTimeout(()=>openLevelSelect(+mt[1]),300);
+  if (h==='#continue') setTimeout(()=>{ const [lv,st]=nextPlayable(); playStage(lv,st); },300); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
