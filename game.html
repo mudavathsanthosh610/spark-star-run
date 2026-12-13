@@ -839,13 +839,15 @@ function openModal(html){
   $('modal').classList.add('show');
   modalOpen=true;
 }
-function closeModal(){
+function hideModal(){
   mouse.down=false;
   for(const k in keys) keys[k]=false;
   $('modal').classList.remove('show');
   modalOpen=false;
-  if (mode==='result'){ toHub(); return; }
-  if (mode==='hub') location.href='index.html';
+}
+function closeModal(){
+  hideModal();
+  if (mode==='result'){ toHub(); }
 }
 window.closeModal = closeModal;
 
@@ -906,7 +908,8 @@ const fmtN = n => Math.round(n).toLocaleString('en-US');
 
 function playStage(lv, st){
   if (!stageUnlocked(lv,st)){ toast('🔒 Locked: clear the sub-level before it first', 2.5); return; }
-  if (modalOpen) closeModal();
+  if (modalOpen) hideModal();
+  paused=false;
   const m=stageCfg(lv,st);
   startLevel(m); mode='play'; setTrack('A');
   $('mapName').textContent=`Lv ${lv}-${st} · ${m.tier.name}`;
