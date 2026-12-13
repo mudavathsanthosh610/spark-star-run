@@ -84,6 +84,13 @@ body.spinning,body.spinning *{user-select:none;-webkit-user-select:none}
 .mapc.locked canvas{filter:grayscale(.75) brightness(.6)}
 .mapc .go i{font-style:normal;color:#ffd27a;letter-spacing:2px}
 #starmap .tip{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:#9aa6c4;margin-top:18px}
+.mapc .detail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:8px 4px 0}
+.mapc .detail span{font-size:10px;line-height:1.35;color:#c8d1e8;border:1px solid rgba(255,255,255,.09);border-radius:7px;padding:5px 6px;background:rgba(255,255,255,.035)}
+.mapc .detail b{display:block;color:#fff;font-size:11px;margin-bottom:1px}
+#modal h2{font-size:24px}
+#modal h3{color:#ffb03a;font-size:14px;margin:12px 0 5px}
+#modal .map-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+#modal .map-summary span{color:#cfd6e6;font-size:11px}
 @media (max-width:980px){.maps{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.mapc .ch{display:none}}
 @media (max-width:820px){
   #nav{top:8px;width:calc(100% - 16px);padding:8px}
@@ -106,6 +113,9 @@ body.spinning,body.spinning *{user-select:none;-webkit-user-select:none}
   #starmap h2{font-size:32px;margin-bottom:10px}
   #starmap .tip{margin-top:10px}
   #modal .box{width:calc(100vw - 24px);max-height:88vh;padding:20px 16px}
+  .mapc .detail{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:4px}
+  .mapc .detail span{font-size:9px;padding:4px}
+  #modal .map-summary{grid-template-columns:1fr;gap:4px}
 }
 @media (prefers-reduced-motion:reduce){#hero > *{transition:opacity .3s}}
 </style>
@@ -126,24 +136,24 @@ body.spinning,body.spinning *{user-select:none;-webkit-user-select:none}
 <div class="hud" id="hudL"><div class="lab">Target</div><div class="val">07.4410° N · 118.2230° E</div><div class="lab">Field of view</div><div class="val" id="fov">16,352 KM</div></div>
 <div class="hud" id="hudR"><div class="lab">Source</div><div class="val">Spark deep-sky scan</div><div class="lab">Zoom</div><div class="val" id="zoom">Z 1.00</div></div>
 <div id="chapters"><div>Orbit</div><div>Star sector</div><div>Ember continent</div><div>Frost coast</div><div>Launch isle</div><div>Star map</div></div>
-<div id="hint"><span class="mouse"></span><span>SCROLL TO DESCEND · <span id="skip">SKIP INTRO</span></span></div>
+<div id="hint"><span class="mouse"></span><span>WHEEL / ARROWS: ONE STEP · <span id="skip">SKIP INTRO</span></span></div>
 
-<div class="slide" id="s0"><div class="k">THEME 01 / 03</div><h1>Solar <b>Drift</b></h1><p>Orbit a dying sun. Gravity well and heat corona.</p></div>
-<div class="slide" id="s1"><div class="k">THEME 02 / 03</div><h1>Emerald <b>Singularity</b></h1><p>A waking black hole. Ride the accretion disk.</p></div>
-<div class="slide" id="s2"><div class="k">THEME 03 / 03</div><h1>Magma <b>Rift</b></h1><p>Lava rifts, flare eruptions, hunter drones.</p></div>
+<div class="slide" id="s0"><div class="k">WORLD 01 / 03</div><h1>Solar <b>Drift</b></h1><p>Gravity · Heat Corona</p></div>
+<div class="slide" id="s1"><div class="k">WORLD 02 / 03</div><h1>Emerald <b>Singularity</b></h1><p>Black Hole · Event Horizon</p></div>
+<div class="slide" id="s2"><div class="k">WORLD 03 / 03</div><h1>Magma <b>Rift</b></h1><p>Lava · Solar Flares</p></div>
 
 <section id="starmap" aria-label="Star map: choose a world">
   <div class="k">STAR MAP · LAUNCH ISLE REACHED</div>
   <h2>Choose your <b>tier</b></h2>
   <div class="maps" id="maps"></div>
-  <div class="tip">CLICK A MAP OR PRESS 1 · 2 · 3 &nbsp;·&nbsp; SCROLL ON TO CONTINUE</div>
+  <div class="tip">CLICK A MAP OR PRESS 1 · 2 · 3</div>
 </section>
 
 <section id="hero">
-  <div class="kick">20 LEVELS · 3 TIERS ───── BRONZE · SILVER · GOLD</div>
+  <div class="kick">20 LEVELS · 3 WORLDS</div>
   <h1>Spark<br>Star Run<br><span class="g">2026</span></h1>
-  <div class="sub">Solar Drift<i>/</i>Emerald Singularity<i>/</i>Magma Rift</div>
-  <p>You are one ember in a frozen cosmos. Collect stars, manage fuel, dodge the hunter ships, and thaw three worlds before the clock runs out.</p>
+  <div class="sub">Bronze<i>/</i>Silver<i>/</i>Gold</div>
+  <p>Collect stars. Manage fuel. Dodge hazards.</p>
   <div class="btns"><button class="pill" id="play">Play now ↗</button><button class="pill dark" id="explore">Explore the maps</button></div>
 </section>
 
@@ -322,26 +332,49 @@ addEventListener('pointermove',e=>{
   globe.v = globe.v*.6 + (-d/ms*1000)*.4; globe.lastX=e.clientX; globe.lastT=now; });
 const endDrag=()=>{ if(!globe.drag) return; globe.drag=false; if(performance.now()-globe.lastT>90) globe.v=0; globe.v=clamp(globe.v,-700,700); document.body.style.cursor=''; document.body.classList.remove('spinning'); };
 addEventListener('pointerup',endDrag); addEventListener('pointercancel',endDrag);
-const nudge=d=>{ if(!paused) target=clamp(target+d,0,1); };
-// when scrolling stops near the Star Map, settle on it so the cards can be clicked
-let snapT=0; const snap=()=>{ clearTimeout(snapT); snapT=setTimeout(()=>{ if(!paused && target>.765 && target<.94) target=STARMAP_AT; },220); };
+const TIMELINE_STOPS=[0,.18,.32,.45,.60,.78,.86,.975,1];
 const STARMAP_AT=.86;
-addEventListener('wheel',e=>{ e.preventDefault(); nudge(e.deltaY*.00045); snap(); },{passive:false});
-let ty=null, tx=null; addEventListener('touchstart',e=>{ ty=e.touches[0].clientY; tx=e.touches[0].clientX; });
-addEventListener('touchmove',e=>{ const t=e.touches[0]; if(globe.drag && Math.abs(t.clientX-tx)>Math.abs(t.clientY-ty)){ tx=t.clientX; ty=t.clientY; return; } tx=t.clientX; if(ty!==null){ nudge((ty-e.touches[0].clientY)*.0012); ty=e.touches[0].clientY; } });
+let wheelLock=false;
+const stepTimeline=(direction)=>{
+  if(paused) return;
+  const stops=TIMELINE_STOPS;
+  if(direction>0){
+    const next=stops.find(stop=>stop>target+.0001);
+    target=next===undefined?1:next;
+  }else{
+    const previous=[...stops].reverse().find(stop=>stop<target-.0001);
+    target=previous===undefined?0:previous;
+  }
+};
+addEventListener('wheel',e=>{
+  e.preventDefault();
+  if(wheelLock||Math.abs(e.deltaY)<8) return;
+  wheelLock=true;
+  stepTimeline(e.deltaY>0?1:-1);
+  setTimeout(()=>wheelLock=false,460);
+},{passive:false});
+let ty=null, tx=null;
+addEventListener('touchstart',e=>{ ty=e.touches[0].clientY; tx=e.touches[0].clientX; });
+addEventListener('touchend',e=>{
+  if(ty===null||paused) return;
+  const touch=e.changedTouches[0];
+  const dy=ty-touch.clientY;
+  if(Math.abs(dy)>42) stepTimeline(dy>0?1:-1);
+  ty=null;
+});
 addEventListener('keydown',e=>{
   if (paused){ if(e.key==='Escape') closeModal(); return; }
-  if (e.key==='ArrowDown'||e.key===' '||e.key==='PageDown'){ e.preventDefault(); nudge(.05); }
-  if (e.key==='ArrowUp'||e.key==='PageUp'){ e.preventDefault(); nudge(-.05); }
+  if (e.key==='ArrowDown'||e.key===' '||e.key==='PageDown'){ e.preventDefault(); stepTimeline(1); }
+  if (e.key==='ArrowUp'||e.key==='PageUp'){ e.preventDefault(); stepTimeline(-1); }
   if (e.key==='Escape') target=1;
 });
 $('skip').onclick=()=>{ target=1; prog=Math.max(prog,.935); };
 
 /* ---------- Star Map: the three worlds ---------- */
 const WORLDS=[
-  {id:'solar', time:75, target:12,  name:'Solar Drift',         diff:'Easy',   goal:'12 stars · 75s', chips:['Gravity well','4 hunter ships'], bg:['#081536','#1a0b3d'], neb:['#5b2bd6','#2a4fd8']},
-  {id:'emerald', time:80, target:14,name:'Emerald Singularity', diff:'Medium', goal:'14 stars · 80s', chips:['Black hole','6 hunter ships'],   bg:['#03140f','#0a0f22'], neb:['#11a86a','#1fd08a']},
-  {id:'magma', time:85, target:16,  name:'Magma Rift',          diff:'Hard',   goal:'16 stars · 85s', chips:['Lava + flares','8 hunter ships'], bg:['#1a0710','#14061c'], neb:['#c8341a','#ff6a1a']},
+  {id:'solar', time:75, target:12, name:'Solar Drift', diff:'Easy', goal:'12 stars · 75s', chips:['Gravity well','4 ships'], hazard:'Heat −14/s', points:'60–155 pts', timer:'30–65s', ships:'3–10', bg:['#081536','#1a0b3d'], neb:['#5b2bd6','#2a4fd8']},
+  {id:'emerald', time:80, target:14,name:'Emerald Singularity', diff:'Medium', goal:'14 stars · 80s', chips:['Black hole','6 ships'], hazard:'Core −45/s', points:'155–355 pts', timer:'65–85s', ships:'10–19', bg:['#03140f','#0a0f22'], neb:['#11a86a','#1fd08a']},
+  {id:'magma', time:85, target:16, name:'Magma Rift', diff:'Hard', goal:'16 stars · 85s', chips:['Lava + flares','8 ships'], hazard:'Rifts −14/s', points:'355–500 pts', timer:'85–125s', ships:'19–24', bg:['#1a0710','#14061c'], neb:['#c8341a','#ff6a1a']},
 ];
 function drawThumb(c,i){
   const g=c.getContext('2d'), w=c.width, h=c.height, m=WORLDS[i]; let s=i*977+13; const r=()=>((s=(s*16807)%2147483647)/2147483647);
@@ -374,7 +407,13 @@ const span=(t,f)=>`${f(kOf(t.from,1))}–${f(kOf(t.to,3))}`;
 function tierCard(i, extra){ const t=TIERS[i], m=WORLDS[i], open=tierOpen(t), n=t.to-t.from+1;
   return `<button class="mapc ${open?'':'locked'}" data-pick="${i}" aria-label="${t.name} tier, ${m.name}"><canvas width="320" height="180"></canvas>
     <div class="mt"><span>${t.icon}</span>${t.name} · Levels ${t.from}–${t.to}</div>
-    <div class="md">${m.name} · ${m.diff} · ${n} levels × 3 sub-levels</div>${extra||''}
+    <div class="md">${m.name} · ${m.diff} · ${n} levels × 3 stages</div>
+    <div class="detail">
+      <span><b>Target</b>${m.points}</span>
+      <span><b>Timer</b>${m.timer}</span>
+      <span><b>Ships</b>${m.ships}</span>
+      <span><b>Hazard</b>${m.hazard}</span>
+    </div>${extra||''}
     <div class="go"><i>★ ${tierStars(t)}/${n}</i><b>${open?'Play ▶':'🔒 Locked'}</b></div></button>`; }
 function wireCards(root){ root.querySelectorAll('.mapc').forEach(el=>{ drawThumb(el.querySelector('canvas'), +el.dataset.pick); el.onclick=()=>pickWorld(+el.dataset.pick); }); }
 $('maps').innerHTML = WORLDS.map((m,i)=>tierCard(i, `<span class="ch">${m.chips[0]}</span><span class="ch">${span(TIERS[i],k=>3+Math.floor(k/3)+k%3)} ships</span>`)).join('');
@@ -384,7 +423,7 @@ addEventListener('keydown',e=>{ if(!paused && $('starmap').classList.contains('l
 
 /* ---------- hand-off into the game ---------- */
 function go(hash){ $('fade').style.opacity=1; setTimeout(()=>location.href='game.html'+hash,600); }
-$('play').onclick=()=>go('#continue'); $('navPlay').onclick=()=>go('#continue');   // continue the campaign at the next unlocked sub-level $('explore').onclick=()=>{ target=STARMAP_AT; };   // rewind the camera to the Star Map
+$('play').onclick=()=>go('#continue'); $('navPlay').onclick=()=>go('#continue');   // continue the campaign at the next unlocked sub-level
 
 /* ---------- info sections (game data) ---------- */
 const fmtT=s=>Math.round(s)+'s';   // times shown in seconds only
@@ -395,32 +434,44 @@ const subTime=(lv,st)=>{ const g=subGoal(lv,st), N=Math.min(55,12+Math.round(g/4
 const tierPts=t=>{ let s=0; for(let x=t.from;x<=t.to;x++) s+=levelTotal(x); return s; };
 const SEC={
   about:`<h2>About Spark: Star Run</h2>
-   <p><b>Spark: Star Run</b> is a fast arcade survival game for the browser. You are a single <b>ember</b> drifting through a frozen cosmos. Collect glowing <b>Ember Stars</b> to grow from a spark into a wildfire before your <b>fuel</b> or <b>time</b> runs out.</p>
-   <h3 style="margin:16px 0 6px;color:#ffb03a">The campaign: 20 levels</h3>
-   <ul><li><b>🥉 Bronze</b>: levels 1–6 on Solar Drift. <b>🥈 Silver</b>: levels 7–15 on Emerald Singularity. <b>🥇 Gold</b>: levels 16–20 on Magma Rift.</li>
-   <li>Every level has <b>3 sub-levels</b>. Each one has a <b>points target</b> and a <b>countdown timer</b>. <b>Each star is worth 1 point</b>, and every <b>main level has a points total</b> that is split over its 3 sub-levels (about 30% / 33% / 37%). The total grows from <b>60 points at level 1</b> (18 + 20 + 22) to <b>500 points at level 20</b> (150 + 165 + 185). Timers are in seconds and get longer for bigger targets, but you need to collect faster on every level. Fuel cells give fuel, not points.</li>
-   <li>Reach the target before the timer runs out to <b>unlock the next sub-level</b>. Clear all 3 to earn the level's <b>★</b> and unlock the next level.</li>
-   <li>Each step is harder than the last: higher targets, more and faster hunter ships, more and faster rocks, stronger hazards, and a smaller, slower safe zone.</li></ul>
-   <h3 style="margin:16px 0 6px;color:#ffb03a">Escape and survive</h3>
-   <ul><li><b>Hunter ships attack you on every level.</b> They glow red and show an aim line while they charge, then fire <b>plasma bolts</b>. A hit costs fuel and sets you <b>burning</b>, and a ship that rams you keeps burning you. Dodge sideways, or <b>dash</b> straight through the shot.</li>
-   <li><b>More ships join every sub-level and every level</b>: 3 at level 1-1, 5 at 1-3, 10 by the end of Bronze, 19 by the end of Silver, and 24 at level 20-3. They also fire faster (every 3.2s down to every 1.8s), and their bolts move faster and hit harder.</li>
-   <li><b>Rock streams</b> drift across every map. A hit knocks you back and sets you burning.</li>
-   <li>The green <b>Safe Zone</b> recharges you to full, and ships can't enter it. The timer keeps running while you rest.</li>
-   <li>If your fuel reaches zero, the ember goes out and you lose the run.</li></ul>
-   <h3 style="margin:16px 0 6px;color:#ffb03a">Controls</h3>
-   <ul><li>Move: WASD / arrow keys, or hold the mouse</li><li>Dash: SPACE or right-click (costs 10 fuel, brief immunity)</li><li>Pause: P · Mute: M</li></ul>
-   <h3 style="margin:16px 0 6px;color:#ffb03a">Stars and tiers</h3>
-   <p>Collect all 20 level stars: 6 Bronze, 9 Silver and 5 Gold. Your progress, best scores and best times are saved in this browser.</p>
+   <p>Guide an ember through 20 levels and 60 timed sub-level challenges. Collect stars, refuel, dodge hazards, and clear three worlds.</p>
+   <h3>Campaign</h3>
+   <p><b>Bronze:</b> Levels 1–6 · <b>Silver:</b> 7–15 · <b>Gold:</b> 16–20.</p>
+   <p>Clear all 3 sub-levels to earn the level star. 1 Ember Star = 1 point.</p>
+   <h3>Controls</h3>
+   <p><b>Move:</b> WASD / arrows / mouse hold &nbsp;·&nbsp; <b>Dash:</b> Space / right-click &nbsp;·&nbsp; <b>Pause:</b> P &nbsp;·&nbsp; <b>Mute:</b> M</p>
+   <h3>Progress</h3>
+   <p>Stars, best times, and campaign progress save automatically in this browser.</p>
    <p style="margin-top:14px"><a href="#" id="replay" style="color:#3ee6d8">↺ Replay intro</a></p>`,
-  maps:()=>`<h2>Maps and levels</h2><p style="margin-bottom:14px">One map per tier. Every level has 3 timed sub-levels, and the challenge rises with each one. Click a tier to open its levels.</p>
-   <div class="maps">${WORLDS.map((m,i)=>{ const t=TIERS[i]; return tierCard(i,
-     `<div class="md" style="color:#fff;font-size:14px">⏱ ${fmtT(subTime(t.from,1))}–${fmtT(subTime(t.to,3))} per sub-level</div>
-      <div class="md">⭐ ${levelTotal(t.from)}–${levelTotal(t.to)} points per level (${tierPts(t).toLocaleString('en-US')} in the tier) · 🛸 ${span(t,k=>3+Math.floor(k/3)+k%3)} ships</div>`); }).join('')}</div>`,
+  maps:()=>`<h2>Explore the maps</h2><p style="margin-bottom:10px">Choose a world to open its campaign tier.</p>
+   <div class="maps">${WORLDS.map((m,i)=>tierCard(i)).join('')}</div>`,
 };
 function closeModal(){ $('modal').classList.remove('show'); paused=false; }
-document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>{ const sec=SEC[a.dataset.s]; $('mc').innerHTML=typeof sec==='function'?sec():sec;
-  document.querySelectorAll('#mc .mapc').forEach(el=>{ drawThumb(el.querySelector('canvas'), +el.dataset.pick); el.onclick=()=>pickWorld(+el.dataset.pick); }); $('modal').classList.add('show'); paused=true;
-  const r=$('replay'); if(r) r.onclick=e=>{ e.preventDefault(); localStorage.removeItem('spark-introSeen'); closeModal(); prog=target=0; }; });
+function openMapModal(){
+  const sec=SEC.maps;
+  $('mc').innerHTML=typeof sec==='function'?sec():sec;
+  document.querySelectorAll('#mc .mapc').forEach(el=>{
+    drawThumb(el.querySelector('canvas'),+el.dataset.pick);
+    el.onclick=()=>pickWorld(+el.dataset.pick);
+  });
+  $('modal').classList.add('show');
+  paused=true;
+}
+document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>{
+  if(a.dataset.s==='maps'){ openMapModal(); return; }
+  const sec=SEC[a.dataset.s];
+  $('mc').innerHTML=typeof sec==='function'?sec():sec;
+  $('modal').classList.add('show');
+  paused=true;
+  const r=$('replay');
+  if(r) r.onclick=e=>{
+    e.preventDefault();
+    localStorage.removeItem('spark-introSeen');
+    closeModal();
+    prog=target=0;
+  };
+});
+$('explore').onclick=openMapModal;
 $('mx').onclick=closeModal; $('modal').onclick=e=>{ if(e.target.id==='modal') closeModal(); };
 </script>
 </body>
