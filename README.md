@@ -1,70 +1,111 @@
 # Spark: Star Run
 
-Guide a tiny ember across a hand-drawn cosmic world. Collect gold Ember Stars,
-refuel with cyan cells, dodge drones and asteroids, and use short flare dashes to
-cross dangerous zones. Maps and sprites are drawn procedurally with Canvas 2D;
-there are no external art or audio files, frameworks, or build step.
+A fast, browser-based arcade campaign where you guide a tiny ember through three dangerous star systems. Collect Ember Stars, manage fuel, dodge hunter ships and drifting rocks, and clear 20 increasingly difficult levels.
 
-## Run locally
+[![Play Spark: Star Run](https://img.shields.io/badge/PLAY-LIVE%20GAME-ff8a1f?style=for-the-badge)](https://glittering-paprenjak-dda6c1.netlify.app/)
+[![GitHub Repository](https://img.shields.io/badge/GITHUB-SOURCE-171515?style=for-the-badge&logo=github)](https://github.com/mudavathsanthosh610/spark-star-run)
 
-From this `spark/` folder, run:
+## Live Demo
 
-```powershell
-python -m http.server 5173
-```
+**Play now:** https://glittering-paprenjak-dda6c1.netlify.app/
 
-Open [http://localhost:5173](http://localhost:5173).
+The game runs directly in a modern desktop or mobile browser with no download or installation required.
+
+## Campaign
+
+The campaign contains **20 levels across 3 worlds**:
+
+| Tier | Levels | World | Count |
+| --- | --- | --- | --- |
+| Bronze | 1–6 | Solar Drift | 6 levels |
+| Silver | 7–15 | Emerald Singularity | 9 levels |
+| Gold | 16–20 | Magma Rift | 5 levels |
+
+Every main level contains three timed sub-levels. Earn one level star after clearing all three sub-levels. Progress and best completion times are saved in browser local storage.
+
+## Gameplay
+
+- Collect glowing **Ember Stars** to reach each sub-level points target.
+- Collect cyan **fuel cells** to recover fuel.
+- Avoid hunter drones, plasma bolts, drifting rocks, and map hazards.
+- Use the flare dash for a short burst of speed and hazard immunity.
+- Return to the green **Safe Zone** to recharge fuel.
+- Complete Bronze, Silver, and Gold worlds to finish the campaign.
 
 ## Controls
 
-- **Move:** `WASD`, arrow keys, or hold the mouse toward a direction.
-- **Flare Dash:** `SPACE` or right-click while moving. Costs 10% of current fuel
-  and briefly ignores hazards.
-- **Map selection:** fly to the glowing Launch Isle, then click a map or press `1`,
-  `2`, or `3`. Fly away to close it; `Escape` dismisses it until you leave the isle.
-- **Campaign:** choose **20-Level Campaign** from the hub to play the original
-  four-act, twenty-level campaign and its three timed stages per level.
-- **Telemetry:** `F1` or `Tab`; shows frame time, FPS, entity counts and the 128px
-  spatial grid.
-- **Pause / mute:** `P` or `Escape` to pause; `M` to mute procedural Web Audio.
-- **Information:** use the About, Theme, Speakers, Schedule, Fees, Venue and FAQ
-  buttons along the top. Each section pauses play; `Escape` closes it.
+| Action | Keyboard / Mouse |
+| --- | --- |
+| Move | `WASD`, arrow keys, or hold the mouse |
+| Flare dash | `Space` or right mouse button |
+| Pause / resume | `P` |
+| Mute / unmute | `M` |
+| Close modal | `Escape` |
 
-## STAR run flow
+## Worlds
 
-Every selected map follows the **STAR** method:
+### Bronze — Solar Drift
 
-- **Situation:** read Captain Lumen's map briefing.
-- **Task:** collect the star target before time runs out. Bonus challenges are to
-  finish with at least 40 fuel and take no more than two hits.
-- **Action:** steer, collect fuel, avoid hazards, and use dashes. The HUD keeps the
-  current STAR phase, score, fuel, hits, time and tactical radar visible.
-- **Result:** review stars, time, dashes, hits, lowest fuel and the challenge
-  checklist. Earn up to three medal stars and choose Retry, Next Map or Back to Hub.
+A dying star, gravity wells, heat-corona fuel drain, hunter ships, and asteroid debris.
 
-Best scores and medals for each map are stored in this browser's local storage.
-The original campaign unlocks and Bronze/Silver/Gold milestones remain available.
+### Silver — Emerald Singularity
 
-## Star systems
+A growing black hole, an accretion disk, stronger gravity, event-horizon fuel drain, and denser hazards.
 
-| Map | Act | Signature challenge |
-| --- | --- | --- |
-| **Solar Drift** | I · Levels 1–5 | Sun gravity; 14 fuel/sec heat corona inside 240px; an extra 30/sec at the core. |
-| **Emerald Singularity** | II · Levels 6–10 | Stronger black-hole pull; 45 fuel/sec inside the 70px event horizon; nearby stars are risky. |
-| **Magma Rift** | III–IV · Levels 11–20 | Lava fissures drain 14/sec; flare eruptions give a one-second warning before an 18-fuel hit. Act IV reuses Magma Rift with increased campaign difficulty. |
+### Gold — Magma Rift
 
-All Star Run maps feature patrolling/chasing drones, drifting asteroids, a 1.6
-fuel/sec passive burn, and respawning fuel cells. An Ember Star restores 6 fuel,
-adds 100 score and grows the ember. A fuel cell restores 25 fuel and respawns after
-12 seconds. The three mutators—Gale Force, Flash Frost and Glass Flame—remain
-available in the campaign.
+Molten fissures, erupting solar flares, drift rocks, and the strongest drone fleet.
 
-## Information menu
+## Features
 
-- **About:** controls, gameplay purpose and STAR overview.
-- **Theme:** map art and hazard themes.
-- **Speakers:** Captain Lumen, Warden Vexa and Professor Orbit.
-- **Schedule:** act roadmap and mutator rotation.
-- **Fees:** fuel costs and gains.
-- **Venue:** map thumbnails and drone, asteroid and fuel-cell counts.
-- **FAQ:** map selection, medals, dashing and local saves.
+- 20-level campaign with 60 playable sub-level challenges
+- Bronze, Silver, and Gold tier selection
+- Dynamic world theming
+- Animated sector previews and hazard warnings
+- Compact level and sub-level dashboards
+- Local save progress and best times
+- Procedural canvas worlds, sprites, particles, and Web Audio
+- Responsive navigation and mobile-friendly layouts
+- Keyboard, mouse, and touch-friendly controls
+- No framework or external art assets
+
+## Run Locally
+
+This project is a static website and has no build step.
+
+```powershell
+cd spark
+python -m http.server 5173
+```
+
+Open http://localhost:5173
+
+## Project Structure
+
+```text
+spark/
+├── index.html       # Intro and world map
+├── game.html        # Campaign game and modal dashboard
+├── style.css        # Shared base styles
+├── src/             # Optional modular game implementation
+├── README.md        # Project documentation
+└── game.html        # Primary zero-build playable entry
+```
+
+## Deployment
+
+The live version is deployed with [Netlify](https://www.netlify.com/) from the static project files.
+
+To deploy another copy, drag the project folder into the Netlify dashboard or run:
+
+```powershell
+netlify deploy --prod --dir .
+```
+
+## Local Data
+
+Campaign progress is stored under the `spark-campaign` key in browser local storage. Clearing site data resets campaign progress and best times.
+
+## License
+
+Add a license file if you plan to permit reuse of the source code, artwork, and game assets.
