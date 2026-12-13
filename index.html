@@ -129,7 +129,7 @@ body.spinning,body.spinning *{user-select:none;-webkit-user-select:none}
       <ellipse cx="22" cy="15" rx="20" ry="11" fill="none" stroke="url(#lg)" stroke-width="2.5"/><circle cx="22" cy="15" r="7" fill="#ff8a1f"/><circle cx="22" cy="15" r="3.5" fill="#fff3c4"/></svg>
     <div><b>SPARK</b><small>STAR RUN · Ember to Wildfire</small></div>
   </div>
-  <a data-s="about">About</a><a data-s="maps">Maps</a>
+  <a data-s="about">About</a>
   <button class="pill" id="navPlay">Play now</button>
 </nav>
 
@@ -423,7 +423,6 @@ addEventListener('keydown',e=>{ if(!paused && $('starmap').classList.contains('l
 
 /* ---------- hand-off into the game ---------- */
 function go(hash){ $('fade').style.opacity=1; setTimeout(()=>location.href='game.html'+hash,600); }
-$('play').onclick=()=>go('#continue'); $('navPlay').onclick=()=>go('#continue');   // continue the campaign at the next unlocked sub-level
 
 /* ---------- info sections (game data) ---------- */
 const fmtT=s=>Math.round(s)+'s';   // times shown in seconds only
@@ -458,7 +457,6 @@ function openMapModal(){
   paused=true;
 }
 document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>{
-  if(a.dataset.s==='maps'){ openMapModal(); return; }
   const sec=SEC[a.dataset.s];
   $('mc').innerHTML=typeof sec==='function'?sec():sec;
   $('modal').classList.add('show');
@@ -471,7 +469,23 @@ document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>{
     prog=target=0;
   };
 });
-$('explore').onclick=openMapModal;
+const exploreButton=$('explore');
+exploreButton.addEventListener('click',event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  openMapModal();
+});
+exploreButton.onclick=null;
+$('navPlay').addEventListener('click',event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  go('#continue');
+});
+$('play').addEventListener('click',event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  go('#continue');
+});
 $('mx').onclick=closeModal; $('modal').onclick=e=>{ if(e.target.id==='modal') closeModal(); };
 </script>
 </body>
